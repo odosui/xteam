@@ -8,6 +8,9 @@ type Props = {
   tasks: Task[]
   current: Project
   onSelectProject: (id: string) => void
+  route: 'tasks' | 'machines'
+  /** A machine is waiting for something only a person can do. */
+  machinesNeedYou: boolean
   theme: Theme
   onToggleTheme: () => void
 }
@@ -17,6 +20,8 @@ export function TopBar({
   tasks,
   current,
   onSelectProject,
+  route,
+  machinesNeedYou,
   theme,
   onToggleTheme,
 }: Props) {
@@ -37,6 +42,22 @@ export function TopBar({
         </span>
       </span>
 
+      <nav className="topbar-nav" aria-label="Pages">
+        <a href="#/" className={`topbar-tab${route === 'tasks' ? ' is-active' : ''}`}>
+          Tasks
+        </a>
+        <a
+          href="#/machines"
+          className={`topbar-tab${route === 'machines' ? ' is-active' : ''}`}
+        >
+          Machines
+          {machinesNeedYou && (
+            <span className="topbar-tab-dot" title="A machine needs you" />
+          )}
+        </a>
+      </nav>
+
+      {route === 'tasks' && (
       <Dropdown
         label="Projects"
         trigger={(props) => (
@@ -62,6 +83,7 @@ export function TopBar({
           ))
         }
       </Dropdown>
+      )}
 
       <div className="topbar-actions">
         <button

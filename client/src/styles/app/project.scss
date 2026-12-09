@@ -20,13 +20,14 @@
 
 // the side column scrolls on its own when the window is too short for it.
 // It reaches out by the bleed of a teammate's row, so their hover fill is
-// not cut off at its edge
+// not cut off at its edge, and down to the foot of the window whatever it
+// holds, so a menu opened from its last row has somewhere to be
 .side {
   grid-area: side;
   position: sticky;
   top: $topbar-height + $unit3;
   min-width: 0;
-  max-height: calc(100vh - #{$topbar-height + $unit3});
+  height: calc(100vh - #{$topbar-height + $unit3});
   margin: 0 (-$unit2);
   padding: 0 $unit2 $unit4;
   overflow-y: auto;
@@ -185,7 +186,7 @@
 // ON A NARROW SCREEN
 //
 // One column: the project and the team go above the tasks, no longer pinned,
-// and the team lies on its side (see team.scss).
+// and the team sits as many to a row as fit (see team.scss).
 @media (max-width: #{$screen-lg-min - 0.02px}) {
   .page {
     grid-template-columns: minmax(0, 1fr);
@@ -197,7 +198,7 @@
 
   .side {
     position: static;
-    max-height: none;
+    height: auto;
     margin: 0;
     padding: 0;
     overflow: visible;

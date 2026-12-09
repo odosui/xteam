@@ -1,5 +1,6 @@
-// Everything the interface shows, made up. Nothing here talks to a hub or a
-// runner yet: this file stands in for both, and is the shape they will fill.
+// The projects and tasks the interface shows, made up: nothing runs them yet,
+// so none is in progress and none belongs to anyone until you say so. The
+// team is real — it comes from the hub (see team.ts).
 
 export type Priority = 'high' | 'medium' | 'low'
 
@@ -8,22 +9,6 @@ export type Priority = 'high' | 'medium' | 'low'
  * task yet: an agent proposed it, and it joins the list only once accepted.
  */
 export type Status = 'needs' | 'working' | 'todo' | 'done' | 'suggested'
-
-export type Presence = 'working' | 'idle' | 'offline'
-
-/** A teammate: one Claude instance running somewhere. */
-export interface Member {
-  id: string
-  name: string
-  /** Which Claude it is. */
-  model: string
-  /** The machine it runs on, and what it runs in there. */
-  machine: string
-  runtime: 'docker' | 'podman' | 'host'
-  presence: Presence
-  /** The colour of its avatar. */
-  hue: string
-}
 
 export interface Project {
   id: string
@@ -44,7 +29,7 @@ export interface Task {
   /** Every task has one. Only a suggestion can still be waiting for it. */
   priority: Priority | null
   assigneeId: string | null
-  /** For a suggestion: the teammate who proposed it. */
+  /** For a suggestion: the id of the teammate who proposed it. */
   suggestedBy?: string
   /** What is happening to it right now, or why it was suggested. */
   note?: string
@@ -68,54 +53,6 @@ export const STATUS_LABEL: Record<Status, string> = {
   done: 'Done',
   suggested: 'Suggested',
 }
-
-export const MEMBERS: Member[] = [
-  {
-    id: 'atlas',
-    name: 'Atlas',
-    model: 'Opus 5.5',
-    machine: 'mac-studio',
-    runtime: 'docker',
-    presence: 'working',
-    hue: '#6e56cf',
-  },
-  {
-    id: 'juno',
-    name: 'Juno',
-    model: 'Fable 5.2',
-    machine: 'macbook-pro',
-    runtime: 'podman',
-    presence: 'working',
-    hue: '#e93d82',
-  },
-  {
-    id: 'orion',
-    name: 'Orion',
-    model: 'Sonnet 5.5',
-    machine: 'hetzner-fsn1',
-    runtime: 'docker',
-    presence: 'working',
-    hue: '#12a594',
-  },
-  {
-    id: 'nova',
-    name: 'Nova',
-    model: 'Haiku 5.5',
-    machine: 'buildbox',
-    runtime: 'docker',
-    presence: 'idle',
-    hue: '#c08a00',
-  },
-  {
-    id: 'vega',
-    name: 'Vega',
-    model: 'Sonnet 5.5',
-    machine: 'nuc-garage',
-    runtime: 'podman',
-    presence: 'offline',
-    hue: '#6b7280',
-  },
-]
 
 export const PROJECTS: Project[] = [
   {
@@ -143,7 +80,7 @@ export const TASKS: Task[] = [
     title: 'Agree on the architecture: hub, runners, sessions',
     status: 'done',
     priority: 'high',
-    assigneeId: 'atlas',
+    assigneeId: null,
     updated: '2d',
   },
   {
@@ -152,57 +89,52 @@ export const TASKS: Task[] = [
     title: 'Borrow the visual language from frontpage',
     status: 'done',
     priority: 'medium',
-    assigneeId: 'juno',
+    assigneeId: null,
     updated: '1h',
   },
   {
     id: 'XT-3',
     projectId: 'xteam',
     title: 'Task board: projects, tasks, priority and assignee',
-    status: 'working',
+    status: 'todo',
     priority: 'medium',
-    assigneeId: 'juno',
-    note: 'Laying out the task list',
+    assigneeId: null,
     updated: '12m',
   },
   {
     id: 'XT-4',
     projectId: 'xteam',
     title: 'Scaffold the hub: API, WebSocket and SQLite',
-    status: 'working',
+    status: 'todo',
     priority: 'high',
-    assigneeId: 'atlas',
-    note: 'Writing the event log schema',
+    assigneeId: null,
     updated: '38m',
   },
   {
     id: 'XT-5',
     projectId: 'xteam',
     title: 'Runner daemon that dials out to the hub',
-    status: 'needs',
+    status: 'todo',
     priority: 'high',
-    assigneeId: 'orion',
-    note: 'Asks: one binary, or a Node package?',
+    assigneeId: null,
     updated: '4m',
   },
   {
     id: 'XT-6',
     projectId: 'xteam',
     title: 'One typed protocol shared by hub, runner and UI',
-    status: 'needs',
+    status: 'todo',
     priority: 'medium',
-    assigneeId: 'atlas',
-    note: 'Ready for review · +412 −36',
+    assigneeId: null,
     updated: '25m',
   },
   {
     id: 'XT-7',
     projectId: 'xteam',
     title: 'Run an Agent SDK session inside a Docker container',
-    status: 'working',
+    status: 'todo',
     priority: 'high',
-    assigneeId: 'orion',
-    note: 'Building the base image',
+    assigneeId: null,
     updated: '1h',
   },
   {
@@ -238,8 +170,7 @@ export const TASKS: Task[] = [
     title: 'Enrol a second machine with a one-time token',
     status: 'todo',
     priority: 'medium',
-    assigneeId: 'vega',
-    note: 'Queued until Vega is back',
+    assigneeId: null,
     updated: '2h',
   },
   {
@@ -248,8 +179,7 @@ export const TASKS: Task[] = [
     title: 'Podman support in the runner',
     status: 'todo',
     priority: 'low',
-    assigneeId: 'vega',
-    note: 'Queued until Vega is back',
+    assigneeId: null,
     updated: '2h',
   },
   {
@@ -279,49 +209,13 @@ export const TASKS: Task[] = [
     assigneeId: null,
     updated: '3h',
   },
-
-  {
-    id: 'xteam-s1',
-    projectId: 'xteam',
-    title: 'Heartbeat from each runner, so a dead machine shows as offline',
-    status: 'suggested',
-    priority: null,
-    assigneeId: null,
-    suggestedBy: 'orion',
-    note: 'Came up while building the runner',
-    updated: '20m',
-  },
-  {
-    id: 'xteam-s2',
-    projectId: 'xteam',
-    title: 'Redact secrets from transcripts before they reach the hub',
-    status: 'suggested',
-    priority: null,
-    assigneeId: null,
-    suggestedBy: 'atlas',
-    note: 'Noticed while writing the event log schema',
-    updated: '35m',
-  },
-  {
-    id: 'xteam-s3',
-    projectId: 'xteam',
-    title: 'Keyboard shortcuts for the task board',
-    status: 'suggested',
-    priority: null,
-    assigneeId: null,
-    suggestedBy: 'juno',
-    note: 'Would make triage faster',
-    updated: '8m',
-  },
-
   {
     id: 'FP-1',
     projectId: 'frontpage',
     title: 'Fix the flaky notes end-to-end spec',
-    status: 'needs',
+    status: 'todo',
     priority: 'high',
-    assigneeId: 'nova',
-    note: 'Ready for review · +58 −12',
+    assigneeId: null,
     updated: '40m',
   },
   {
@@ -348,19 +242,8 @@ export const TASKS: Task[] = [
     title: 'Tidy the README',
     status: 'done',
     priority: 'low',
-    assigneeId: 'nova',
-    updated: '2d',
-  },
-  {
-    id: 'frontpage-s1',
-    projectId: 'frontpage',
-    title: 'Add a healthcheck to the Docker image',
-    status: 'suggested',
-    priority: null,
     assigneeId: null,
-    suggestedBy: 'nova',
-    note: 'Noticed while running the end-to-end specs',
-    updated: '1h',
+    updated: '2d',
   },
 ]
 

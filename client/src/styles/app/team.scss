@@ -4,7 +4,8 @@
 // THE TEAM
 //
 // Each teammate is a Claude running somewhere: which model, on which machine,
-// and what it is doing right now. Picking one narrows the tasks to theirs.
+// and what it is doing right now. Picking one narrows the tasks to theirs;
+// the dots that appear at the end of a row change it or let it go.
 .team {
   min-width: 0;
   margin-top: $unit5;
@@ -12,7 +13,7 @@
 
 .team-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: $unit1;
   height: $unit4 + $unit0;
   font-size: 13px;
@@ -26,8 +27,37 @@
   color: var(--color-text-muted);
 }
 
-.team-clear {
+// the right end of the heading: clear the filter, add somebody
+.team-head-end {
+  display: flex;
+  align-items: center;
+  gap: $unit0;
   margin-left: auto;
+}
+
+.team-add {
+  width: $unit4 + 2px;
+  height: $unit4 + 2px;
+  margin-right: -$unit0;
+}
+
+// nobody yet: what a teammate is, and the way to the first one
+.team-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $unit2;
+  margin-top: $unit1;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.team-error {
+  margin: $unit1 0;
+}
+
+.team-clear {
   padding: 2px $unit1;
   border: none;
   border-radius: var(--radius-control);
@@ -49,6 +79,74 @@
   flex-direction: column;
   gap: 2px;
   margin: 0 calc(-1 * #{$unit2});
+}
+
+.member-row {
+  position: relative;
+}
+
+// change it, check it, let it go: shown when the row is pointed at, in the
+// place of the count
+.member-more {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: $unit1;
+  align-items: center;
+  opacity: 0;
+  @include transition(opacity);
+
+  &:has([aria-expanded='true']) {
+    z-index: 5;
+  }
+}
+
+.member-row:hover .member-more,
+.member-row:focus-within .member-more,
+.member-more:has([aria-expanded='true']) {
+  opacity: 1;
+}
+
+.member-load {
+  @include transition(opacity);
+}
+
+.member-row:hover .member-load,
+.member-row:focus-within .member-load {
+  opacity: 0;
+}
+
+// no pointer to hover with: the dots are always there, beside the count
+@media (hover: none) {
+  .member-more {
+    opacity: 1;
+  }
+
+  .member-row .member {
+    padding-right: $unit5 + $unit2;
+  }
+
+  .member-row:hover .member-load,
+  .member-row:focus-within .member-load {
+    opacity: 1;
+  }
+}
+
+// ADDING OR CHANGING ONE
+.member-form {
+  display: flex;
+  flex-direction: column;
+  gap: $unit2 + 2px;
+  margin: $unit1 0;
+  padding: $unit3;
+  border-radius: $radius-lg;
+  background-color: var(--color-bg-subtle);
+}
+
+.member-form-actions {
+  display: flex;
+  gap: $unit0;
+  margin-top: $unit0;
 }
 
 .member {
@@ -119,6 +217,13 @@
   &.is-working {
     color: var(--color-text);
   }
+
+  // why it cannot work, in full
+  &.is-problem {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--color-danger);
+  }
 }
 
 // how many open tasks they hold in this project
@@ -141,7 +246,7 @@
 
 // ON A NARROW SCREEN
 //
-// The team lies on its side above the tasks and scrolls sideways.
+// The team sits above the tasks, as many to a row as fit.
 @media (max-width: #{$screen-lg-min - 0.02px}) {
   .team {
     margin-top: $unit4;
@@ -149,20 +254,12 @@
   }
 
   .team-list {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
     gap: $unit0;
-    margin: 0 calc(-1 * var(--gutter));
-    padding: 0 calc(var(--gutter) - #{$unit2});
-    overflow-x: auto;
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
   }
 
-  .member {
-    flex: none;
-    width: 264px;
+  .member-form {
+    max-width: 420px;
   }
 }

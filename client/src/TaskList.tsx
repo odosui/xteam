@@ -6,7 +6,8 @@ import {
   PlusIcon,
   XIcon,
 } from '@primer/octicons-react'
-import { type Member, type Task, STATUS_LABEL, byPriority } from './data'
+import { type Task, STATUS_LABEL, byPriority } from './data'
+import type { Teammate } from './team'
 import { Avatar } from './ui/Avatar'
 import { Dropdown, MenuItem } from './ui/Dropdown'
 import { PriorityBadge } from './ui/PriorityBadge'
@@ -15,7 +16,7 @@ import { useFlip } from './ui/useFlip'
 
 type Props = {
   tasks: Task[]
-  members: Member[]
+  members: Teammate[]
   /** Shown when nothing is open. */
   emptyText: string
   onAdd: (title: string) => void
@@ -173,7 +174,7 @@ function AddTask({ onAdd }: { onAdd: (title: string) => void }) {
 
 type RowProps = {
   task: Task
-  members: Member[]
+  members: Teammate[]
   onChange: (id: string, patch: Partial<Task>) => void
   rowRef?: (el: HTMLElement | null) => void
 }
@@ -238,7 +239,7 @@ function TaskRow({ task, members, onChange, rowRef }: RowProps) {
                 key={member.id}
                 checked={member.id === task.assigneeId}
                 hint={
-                  member.presence === 'offline' ? 'offline' : member.machine
+                  member.presence === 'offline' ? 'offline' : member.machineName
                 }
                 onSelect={() => {
                   onChange(task.id, { assigneeId: member.id })
@@ -249,9 +250,14 @@ function TaskRow({ task, members, onChange, rowRef }: RowProps) {
                 {member.name}
               </MenuItem>
             ))}
+            {members.length === 0 && (
+              <p className="menu-note">
+                Nobody on the team yet. Add a teammate in the Team panel.
+              </p>
+            )}
             <div className="menu-divider" />
             <MenuItem
-              checked={task.assigneeId === null}
+              checked={assignee === null}
               onSelect={() => {
                 onChange(task.id, { assigneeId: null })
                 close()
@@ -269,7 +275,7 @@ function TaskRow({ task, members, onChange, rowRef }: RowProps) {
 
 type SuggestedProps = {
   task: Task
-  by: Member | null
+  by: Teammate | null
   onChange: (id: string, patch: Partial<Task>) => void
   onAccept: (id: string) => void
   onDismiss: (id: string) => void

@@ -1,0 +1,143 @@
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import type { HubEvent, Machine, Member, Step, StepId } from './types.ts'
+
+/** Where the hub keeps what it knows: the machines, and the SSH host keys. */
+export const HOME = process.env.XTEAM_HOME ?? join(homedir(), '.xteam')
+mkdirSync(HOME, { recursive: true, mode: 0o700 })
+
+const FILE = join(HOME, 'machines.json')
+
+export const STEP_ORDER: StepId[] = [
+  'connect',
+  'docker',
+  'image',
+  'login',
+  'runner',
+  'verify',
+]
+
+export const freshSteps = (): Step[] =>
+  STEP_ORDER.map((id) => ({ id, state: 'pending', log: [] }))
+
+function load(): Machine[] {
+  let saved: Machine[]
+  try {
+    saved = JSON.parse(readFileSync(FILE, 'utf8'))
+  } catch {
+    return []
+  }
+  // nothing survives a restart of the hub half-done: whatever was running
+  // when it stopped is said to have stopped, and can be run again
+  for (const machine of saved) {
+    machine.busy = false
+    machine.login = null
+    for (const step of machine.steps) {
+      if (step.state === 'running') {
+        step.state = 'failed'
+        step.error = 'The hub stopped while this was running.'
+      }
+    }
+    if (machine.state === 'setting-up') machine.state = 'failed'
+  }
+  return saved
+}
+
+const machines = load()
+
+export const allMachines = () => machines
+export const findMachine = (id: string) => machines.find((m) => m.id === id)
+
+export function addMachine(machine: Machine) {
+  machines.push(machine)
+  touch(machine)
+}
+
+export function removeMachine(id: string) {
+  const at = machines.findIndex((m) => m.id === id)
+  if (at === -1) return
+  machines.splice(at, 1)
+  save()
+  broadcast({ type: 'removed', id })
+  // a teammate has nowhere to be without its machine
+  if (members.some((m) => m.machineId === id)) {
+    members = members.filter((m) => m.machineId !== id)
+    membersChanged()
+  }
+}
+
+// THE TEAM
+const MEMBERS_FILE = join(HOME, 'members.json')
+
+let members: Member[] = (() => {
+  try {
+    return JSON.parse(readFileSync(MEMBERS_FILE, 'utf8')) as Member[]
+  } catch {
+    return []
+  }
+})()
+
+export const allMembers = () => members
+export const findMember = (id: string) => members.find((m) => m.id === id)
+
+export function addMember(member: Member) {
+  members.push(member)
+  membersChanged()
+}
+
+export function removeMember(id: string) {
+  members = members.filter((m) => m.id !== id)
+  membersChanged()
+}
+
+/** Say that the team changed: tell the UIs, and write it down. */
+export function membersChanged() {
+  const tmp = `${MEMBERS_FILE}.tmp`
+  writeFileSync(tmp, JSON.stringify(members, null, 2), { mode: 0o600 })
+  renameSync(tmp, MEMBERS_FILE)
+  broadcast({ type: 'members', members })
+}
+
+// WHO IS LISTENING
+//
+// Every open UI holds one stream; each change to a machine is sent down all
+// of them. A machine in the middle of setup changes many times a second —
+// every line it prints is a change — so changes are gathered for a moment
+// and sent as one.
+type Listener = (event: HubEvent) => void
+const listeners = new Set<Listener>()
+
+export function subscribe(listener: Listener) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function broadcast(event: HubEvent) {
+  for (const listener of listeners) listener(event)
+}
+
+const dirty = new Set<string>()
+let flush: NodeJS.Timeout | null = null
+
+/** Say that a machine changed: tell the UIs, and write it down. */
+export function touch(machine: Machine) {
+  dirty.add(machine.id)
+  flush ??= setTimeout(() => {
+    flush = null
+    for (const id of dirty) {
+      const changed = findMachine(id)
+      if (changed) broadcast({ type: 'machine', machine: changed })
+    }
+    dirty.clear()
+    save()
+  }, 60)
+}
+
+function save() {
+  // a login in progress is never written: it holds a one-time sign-in link
+  const out = machines.map((m) => ({ ...m, busy: false, login: null }))
+  const tmp = `${FILE}.tmp`
+  writeFileSync(tmp, JSON.stringify(out, null, 2), { mode: 0o600 })
+  renameSync(tmp, FILE)
+}

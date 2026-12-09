@@ -1,0 +1,223 @@
+@use '../vars' as *;
+
+// BUTTONS
+//
+// Pills, in three weights: the one thing to do in a place, something else
+// that can be done there, and the way out.
+.btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $unit0 + 2px;
+  height: $unit5;
+  padding: 0 $unit3;
+  border: none;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  @include transition(background-color, color, opacity);
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  &--primary {
+    background-color: var(--color-accent);
+    color: var(--color-accent-contrast);
+
+    &:hover:not(:disabled) {
+      opacity: 0.84;
+    }
+  }
+
+  &--secondary {
+    background-color: var(--color-bg-active);
+    color: var(--color-text);
+    @include press;
+
+    &:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--color-text) 16%, transparent);
+    }
+  }
+
+  &--quiet {
+    padding: 0 $unit2;
+    background: none;
+    color: var(--color-text-muted);
+
+    &:hover:not(:disabled) {
+      background-color: var(--color-bg-hover);
+      color: var(--color-text);
+    }
+  }
+}
+
+.icon-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $unit5 - 2px;
+  height: $unit5 - 2px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  @include transition(background-color, color);
+  @include press;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background-color: var(--color-bg-active);
+    color: var(--color-text);
+  }
+}
+
+// FIELDS
+//
+// A label over an input. Focus turns the border to ink and grows a soft ring.
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: $unit0 + 2px;
+  min-width: 0;
+}
+
+.field-label {
+  font-size: $text0;
+  font-weight: 550;
+  letter-spacing: 0.012em;
+  color: var(--color-text-muted);
+}
+
+.field-hint {
+  font-size: $text0;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.field-optional {
+  font-weight: 450;
+  color: var(--color-text-faint);
+}
+
+.field input,
+.input {
+  width: 100%;
+  min-width: 0;
+  height: $unit5 + 2px;
+  padding: 0 $unit2;
+  border: 1px solid var(--color-border-strong);
+  border-radius: $radius-md;
+  background-color: var(--color-bg);
+  font-size: $text1;
+  @include transition(border-color, box-shadow);
+
+  &::placeholder {
+    color: var(--color-text-faint);
+  }
+
+  &:focus,
+  &:focus-visible {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+}
+
+// ONE OF A FEW
+//
+// The choices side by side in a tray; the chosen one is raised out of it.
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: $radius-md;
+  background-color: var(--color-bg-active);
+
+  button {
+    flex: 1;
+    min-width: 0;
+    height: $unit5 - 4px;
+    padding: 0;
+    border: none;
+    border-radius: $radius-md - 2px;
+    background: none;
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    @include transition(background-color, color, box-shadow);
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &[aria-checked='true'] {
+      background-color: var(--color-surface);
+      box-shadow: var(--shadow-sm);
+      color: var(--color-text);
+    }
+  }
+}
+
+// ONE OF MANY
+//
+// Looks like a field, opens a menu.
+.select {
+  display: flex;
+  width: 100%;
+}
+
+.select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $unit1;
+  width: 100%;
+  height: $unit5 + 2px;
+  padding: 0 $unit2;
+  border: 1px solid var(--color-border-strong);
+  border-radius: $radius-md;
+  background-color: var(--color-bg);
+  font-size: $text1;
+  text-align: left;
+  cursor: pointer;
+  @include transition(border-color, box-shadow);
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+}
+
+// what went wrong, where it went wrong
+.form-error {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-danger);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}

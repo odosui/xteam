@@ -1,8 +1,8 @@
-import type { Member } from '../data'
+import type { Teammate } from '../team'
 
 type Props = {
   /** Nobody: an empty seat. */
-  member: Member | null
+  member: Pick<Teammate, 'name' | 'hue' | 'presence'> | null
   size?: 'sm' | 'md' | 'lg'
   /** Show whether the instance behind it is up. */
   presence?: boolean
@@ -18,7 +18,7 @@ export function Avatar({ member, size = 'sm', presence = false }: Props) {
       style={`--hue: ${member.hue}`}
       aria-hidden="true"
     >
-      {member.name[0]}
+      {member.name[0]?.toUpperCase()}
       {presence && (
         <span
           className={`avatar-dot${

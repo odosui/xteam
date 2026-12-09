@@ -8,6 +8,8 @@
 @use './app/project';
 @use './app/tasks';
 @use './app/team';
+@use './app/machines';
+@use './components/controls';
 
 *,
 *::before,

@@ -34,6 +34,46 @@
   color: var(--color-text-faint);
 }
 
+// the two pages
+.topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 $unit1;
+}
+
+.topbar-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: $unit0 + 2px;
+  height: $unit5 - 2px;
+  padding: 0 $unit2;
+  border-radius: var(--radius-control);
+  font-size: $text1;
+  font-weight: 550;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  color: var(--color-text-muted);
+  @include transition(background-color, color);
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &.is-active {
+    background-color: var(--color-bg-active);
+    color: var(--color-text);
+  }
+}
+
+// something on that page is waiting for you
+.topbar-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-orange);
+}
+
 .project-switch {
   display: inline-flex;
   align-items: center;

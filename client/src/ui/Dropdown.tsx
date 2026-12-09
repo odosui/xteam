@@ -21,6 +21,8 @@ type Props = {
   className?: string
   /** Names the menu for a screen reader, and heads it for everyone else. */
   label: string
+  /** For a menu of actions, which says what it is without a heading. */
+  hideLabel?: boolean
   /** The control. Spread the props it is handed onto its button. */
   trigger: (props: TriggerProps) => ReactNode
   /** The items. Call `close` once one has been picked. */
@@ -38,6 +40,7 @@ export function Dropdown({
   align = 'left',
   className,
   label,
+  hideLabel,
   trigger,
   children,
 }: Props) {
@@ -111,9 +114,11 @@ export function Dropdown({
           aria-label={label}
           onKeyDown={onKeyDown}
         >
-          <div className="menu-label" aria-hidden="true">
-            {label}
-          </div>
+          {!hideLabel && (
+            <div className="menu-label" aria-hidden="true">
+              {label}
+            </div>
+          )}
           {children(close)}
         </div>
       )}
@@ -146,6 +151,28 @@ export function MenuItem({ checked, onSelect, children, hint }: ItemProps) {
           {checked && <CheckIcon size={14} className="menu-item-check" />}
         </span>
       )}
+    </button>
+  )
+}
+
+type ActionProps = {
+  onSelect: () => void
+  children: ReactNode
+  danger?: boolean
+  disabled?: boolean
+}
+
+/** Something to do, rather than one of several to pick. */
+export function MenuAction({ onSelect, children, danger, disabled }: ActionProps) {
+  return (
+    <button
+      type="button"
+      className={`menu-item${danger ? ' is-danger' : ''}`}
+      role="menuitem"
+      disabled={disabled}
+      onClick={onSelect}
+    >
+      {children}
     </button>
   )
 }

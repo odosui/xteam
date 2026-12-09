@@ -1,0 +1,437 @@
+@use '../vars' as *;
+@use '../breakpoints' as *;
+
+// MACHINES
+//
+// One column: a heading with the one thing to do here, then each machine as
+// a panel of grey wash — who it is, what state it is in, and the stages of
+// its setup with whatever each one is waiting for.
+.machines {
+  max-width: 760px + 2 * 24px;
+  margin: 0 auto;
+  padding: $unit5 var(--gutter) $unit8;
+  animation: panel-in var(--motion-slow) var(--motion-ease);
+}
+
+.machines-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $unit4;
+  margin-bottom: $unit4;
+}
+
+.machines-title {
+  font-size: $text5;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.machines-desc {
+  max-width: 52ch;
+  margin-top: $unit0 + 2px;
+  font-size: $text1;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.machines-note {
+  margin-bottom: $unit3;
+  padding: $unit2 $unit3;
+  border-radius: $radius-lg;
+  background-color: var(--color-bg-subtle);
+  font-size: 13px;
+  line-height: 1.5;
+
+  &.is-warning {
+    background-color: color-mix(in srgb, var(--color-orange) 12%, transparent);
+  }
+}
+
+.machines-empty {
+  padding: $unit6 $unit4;
+  border-radius: $radius-xl;
+  background-color: var(--color-bg-subtle);
+  text-align: center;
+  font-size: $text1;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+
+  p:first-child {
+    margin-bottom: $unit0;
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  p {
+    max-width: 48ch;
+    margin: 0 auto;
+  }
+}
+
+// ADDING ONE
+.machine-form {
+  margin-bottom: $unit3;
+  padding: $unit4;
+  border-radius: $radius-xl;
+  background-color: var(--color-bg-subtle);
+}
+
+.machine-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $unit3;
+
+  .is-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.machine-form-note {
+  margin-top: $unit3;
+  font-size: var(--meta-size);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.machine-form .form-error {
+  margin-top: $unit2;
+}
+
+.machine-form-actions {
+  display: flex;
+  gap: $unit0;
+  margin-top: $unit3;
+}
+
+// A MACHINE
+.machine-list {
+  display: flex;
+  flex-direction: column;
+  gap: $unit2;
+}
+
+.machine {
+  padding: $unit3 + $unit0 $unit4;
+  border-radius: $radius-xl;
+  background-color: var(--color-bg-subtle);
+
+  > .form-error {
+    margin-top: $unit2;
+  }
+}
+
+// correcting how it is reached: the form, without a panel of its own
+.machine > .machine-form {
+  margin: $unit3 0 $unit0;
+  padding: $unit3 0 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  background: none;
+}
+
+.machine-head {
+  display: flex;
+  align-items: center;
+  gap: $unit2;
+}
+
+// its state, as a colour: green when it is ready, blue and breathing while
+// the hub works on it, orange when it waits for you, red when setup broke,
+// grey when it cannot be reached
+.machine-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: var(--color-border-strong);
+
+  .is-ready & {
+    background-color: var(--color-success);
+  }
+
+  .is-setting-up & {
+    background-color: var(--color-info);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  .is-needs-login & {
+    background-color: var(--color-orange);
+  }
+
+  .is-failed & {
+    background-color: var(--color-danger);
+  }
+}
+
+.machine-id {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 $unit2;
+}
+
+.machine-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+
+.machine-address {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.machine-state {
+  flex: none;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--color-text-muted);
+
+  .is-ready & {
+    color: var(--color-text);
+  }
+}
+
+.machine-facts,
+.machine-proof {
+  margin: $unit0 0 0 calc(9px + #{$unit2});
+  font-size: var(--meta-size);
+  font-weight: var(--meta-weight);
+  letter-spacing: var(--meta-tracking);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.machine-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: $unit0;
+  margin: $unit1 0 (-$unit0) calc(9px + #{$unit2} - #{$unit1});
+  padding: 2px $unit1;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font-size: $text0;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  @include transition(background-color, color);
+
+  svg {
+    @include transition(transform);
+  }
+
+  &:hover {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  &.is-open svg {
+    transform: rotate(180deg);
+  }
+}
+
+.machine-actions {
+  display: flex;
+  gap: $unit0 + 2px;
+  margin: $unit2 0 $unit0 calc(16px + #{$unit2});
+}
+
+// THE STAGES OF SETUP
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin-top: $unit3;
+  padding-top: $unit1;
+  border-top: 1px solid var(--color-border);
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: $unit2;
+  padding: $unit1 0;
+}
+
+.step-icon {
+  display: flex;
+  align-items: center;
+  height: calc(#{$text1} * 1.45);
+}
+
+.step-failed {
+  color: var(--color-danger);
+}
+
+.step-main {
+  min-width: 0;
+}
+
+.step-line {
+  display: flex;
+  align-items: baseline;
+  gap: $unit2;
+}
+
+.step-title {
+  font-size: $text1;
+  font-weight: 550;
+  line-height: 1.45;
+
+  // not reached yet
+  .step.is-pending & {
+    font-weight: 450;
+    color: var(--color-text-muted);
+  }
+}
+
+.step-detail,
+.step-error {
+  font-size: var(--meta-size);
+  font-weight: var(--meta-weight);
+  letter-spacing: var(--meta-tracking);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+}
+
+.step-error {
+  color: var(--color-danger);
+}
+
+.step-log-toggle {
+  padding: 0 $unit0 + 2px;
+  border: none;
+  border-radius: $radius-xs;
+  background: none;
+  font-size: $text0;
+  color: var(--color-text-faint);
+  cursor: pointer;
+  @include transition(color);
+
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--color-text);
+  }
+}
+
+// what the machine printed
+.step-log {
+  max-height: 240px;
+  margin-top: $unit1;
+  padding: $unit2 $unit2 + 2px;
+  overflow: auto;
+  border-radius: $radius-md;
+  background-color: var(--color-bg);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+}
+
+// SIGNING IN
+//
+// The one stage done by hand, laid out inside its own row.
+.signin {
+  display: flex;
+  flex-direction: column;
+  gap: $unit2;
+  margin: $unit1 0 $unit0;
+}
+
+.signin-text {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+
+  &.is-busy::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: $unit1;
+    border: 1.5px solid var(--color-info);
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -1px;
+    animation: spin 0.9s linear infinite;
+  }
+}
+
+.signin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $unit0 + 2px;
+
+  .input {
+    flex: 1 1 220px;
+    width: auto;
+    height: $unit5;
+  }
+}
+
+// the two things to do, numbered
+.signin-steps {
+  display: flex;
+  flex-direction: column;
+  gap: $unit2;
+  counter-reset: signin;
+
+  > li {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: $unit1;
+    padding-left: $unit4 + $unit0;
+    counter-increment: signin;
+
+    &::before {
+      content: counter(signin);
+      position: absolute;
+      left: 0;
+      top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background-color: var(--color-bg-active);
+      font-size: 11px;
+      font-weight: 650;
+    }
+  }
+
+  // the second one starts with a line of text, not a button
+  > li:nth-child(2)::before {
+    top: 0;
+  }
+
+  .signin-row {
+    align-self: stretch;
+  }
+}
+
+@media (max-width: #{$screen-sm-min - 0.02px}) {
+  .machines-head {
+    flex-direction: column;
+    gap: $unit3;
+  }
+
+  .machine-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .machine {
+    padding: $unit3;
+  }
+}

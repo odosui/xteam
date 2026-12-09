@@ -3,8 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "scripts": {
-    "install-client": "npm install --prefix client",
-    "dev": "npm run dev --prefix client",
-    "build": "npm run build --prefix client"
+    "install-all": "npm install && npm install --prefix client && npm install --prefix server",
+    "dev": "concurrently -n hub,ui -c gray,blue -k \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix client",
+    "check-types": "npm run check-types --prefix server && npm run check-types --prefix client",
+    "dev-vps": "scripts/dev-vps.sh"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }

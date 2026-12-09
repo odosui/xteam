@@ -48,6 +48,24 @@
   color: var(--color-text-muted);
 }
 
+// a few words where the choices would be
+.menu-note {
+  padding: $unit1 $unit2;
+  font-size: $text0;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.menu-item.is-danger {
+  color: var(--color-danger);
+}
+
+.menu-item:disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
 .menu-item {
   display: flex;
   align-items: center;
