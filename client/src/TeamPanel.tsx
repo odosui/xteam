@@ -22,7 +22,7 @@ export function TeamPanel({
   const online = members.filter((m) => m.presence !== 'offline').length
 
   return (
-    <aside className="team" aria-label="Team">
+    <section className="team" aria-label="Team">
       <h2 className="team-head">
         Team
         <span className="team-count">
@@ -86,7 +86,7 @@ export function TeamPanel({
           )
         })}
       </ul>
-    </aside>
+    </section>
   )
 }
 

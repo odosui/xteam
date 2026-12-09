@@ -80,7 +80,6 @@ export default function App() {
       />
       {/* keyed by project, so opening another one turns the page */}
       <div className="page" key={projectId}>
-        <ProjectHead project={project} tasks={projectTasks} />
         <TaskList
           tasks={shown}
           members={MEMBERS}
@@ -94,13 +93,16 @@ export default function App() {
           onAccept={acceptTask}
           onDismiss={dismissTask}
         />
-        <TeamPanel
-          members={MEMBERS}
-          allTasks={tasks}
-          tasks={projectTasks}
-          selected={memberId}
-          onSelect={setMemberId}
-        />
+        <aside className="side">
+          <ProjectHead project={project} tasks={projectTasks} />
+          <TeamPanel
+            members={MEMBERS}
+            allTasks={tasks}
+            tasks={projectTasks}
+            selected={memberId}
+            onSelect={setMemberId}
+          />
+        </aside>
       </div>
     </>
   )

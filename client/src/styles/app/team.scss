@@ -6,12 +6,8 @@
 // Each teammate is a Claude running somewhere: which model, on which machine,
 // and what it is doing right now. Picking one narrows the tasks to theirs.
 .team {
-  grid-area: team;
-  position: sticky;
-  top: $topbar-height + $unit3;
   min-width: 0;
-  // lines the heading up with the project's name across the page
-  padding-top: $unit1;
+  margin-top: $unit5;
 }
 
 .team-head {
@@ -148,8 +144,8 @@
 // The team lies on its side above the tasks and scrolls sideways.
 @media (max-width: #{$screen-lg-min - 0.02px}) {
   .team {
-    position: static;
-    padding: 0 0 $unit4;
+    margin-top: $unit4;
+    padding-bottom: $unit4;
   }
 
   .team-list {

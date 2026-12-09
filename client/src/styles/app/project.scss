@@ -3,15 +3,13 @@
 
 // THE PAGE
 //
-// One project: its name and where it stands across the top, its tasks down
-// the left, and the team that works them in a column on the right that stays
-// in view as the tasks scroll.
+// The tasks down the left, and beside them a column that stays in view as
+// they scroll: the project — its name, where it lives, where it stands — and
+// under it the team that works it.
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) $team-width;
-  grid-template-areas:
-    'head team'
-    'tasks team';
+  grid-template-areas: 'tasks side';
   column-gap: $unit7;
   align-items: start;
   max-width: $page-width;
@@ -20,22 +18,39 @@
   animation: panel-in var(--motion-slow) var(--motion-ease);
 }
 
-.project-head {
-  grid-area: head;
+// the side column scrolls on its own when the window is too short for it.
+// It reaches out by the bleed of a teammate's row, so their hover fill is
+// not cut off at its edge
+.side {
+  grid-area: side;
+  position: sticky;
+  top: $topbar-height + $unit3;
   min-width: 0;
-  padding-bottom: $unit5;
+  max-height: calc(100vh - #{$topbar-height + $unit3});
+  margin: 0 (-$unit2);
+  padding: 0 $unit2 $unit4;
+  overflow-y: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.project-head {
+  min-width: 0;
 }
 
 .project-title {
-  font-size: $text6;
+  font-size: $text5;
   font-weight: 650;
-  line-height: 1.15;
-  letter-spacing: -0.022em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .project-desc {
-  margin-top: $unit1;
-  font-size: 15px;
+  margin-top: $unit0 + 2px;
+  font-size: $text1;
   line-height: 1.45;
   color: var(--color-text-muted);
 }
@@ -72,7 +87,7 @@
   display: flex;
   gap: 3px;
   height: 6px;
-  margin-top: $unit4;
+  margin-top: $unit3 + $unit0;
 }
 
 .project-progress-part {
@@ -97,10 +112,11 @@
   }
 }
 
+// two by two under the bar, in the bar's order
 .project-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $unit0 $unit3 + 2px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $unit0 + 2px $unit3;
   margin-top: $unit2;
   font-size: var(--meta-size);
   font-weight: var(--meta-weight);
@@ -123,7 +139,8 @@
 // what the agents have proposed and nobody has looked at: not part of the
 // bar, since none of it is a task yet, and a way down to it
 .project-stats-more {
-  margin-left: auto;
+  grid-column: 1 / -1;
+  margin-top: $unit0;
 
   a {
     display: inline-flex;
@@ -167,19 +184,31 @@
 
 // ON A NARROW SCREEN
 //
-// One column: the team moves up between the project and its tasks, and lies
-// on its side (see team.scss).
+// One column: the project and the team go above the tasks, no longer pinned,
+// and the team lies on its side (see team.scss).
 @media (max-width: #{$screen-lg-min - 0.02px}) {
   .page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'head'
-      'team'
+      'side'
       'tasks';
     padding-top: $unit4;
   }
 
-  .project-head {
-    padding-bottom: $unit4;
+  .side {
+    position: static;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .project-stats {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .project-stats-more {
+    margin: 0 0 0 auto;
   }
 }
