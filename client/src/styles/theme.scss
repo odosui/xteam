@@ -1,0 +1,150 @@
+@use 'breakpoints' as *;
+
+// THE THEME
+//
+// Every colour, typeface, shadow and motion value the app uses, as custom
+// properties, in one place. The values are frontpage's: a pure white page,
+// near-black type, two greys and no accent colour — the only colour is
+// status, and the people. Surfaces are a faint grey wash rather than boxes
+// and rules; every control is a pill.
+
+:root {
+  // surfaces, from the page outward. The washes are translucent, so they read
+  // the same on the page and on a surface sitting above it
+  --color-bg: #ffffff;
+  --color-bg-subtle: rgba(64, 64, 64, 0.06);
+  --color-bg-hover: rgba(64, 64, 64, 0.06);
+  --color-bg-active: rgba(64, 64, 64, 0.12);
+  --color-surface: #ffffff;
+
+  // text
+  --color-text: #141414;
+  --color-text-muted: #707070;
+  --color-text-faint: #a3a3a3;
+  --color-scroll-thumb: rgba(20, 20, 20, 0.18);
+
+  // lines, where a line is still needed
+  --color-border: rgba(64, 64, 64, 0.08);
+  --color-border-strong: #adadad;
+
+  // the accent is ink
+  --color-accent: #141414;
+  --color-accent-soft: rgba(64, 64, 64, 0.06);
+  --color-accent-contrast: #ffffff;
+  --color-focus-ring: rgba(20, 20, 20, 0.18);
+
+  // status: the only saturated colour in the interface, so kept for meaning.
+  // Orange is "waiting on you", blue is "an agent is on it", green is done.
+  // Red and amber are priority: high and medium
+  --color-success: #2f9e5f;
+  --color-warning: #e8a317;
+  --color-orange: #f2711c;
+  --color-danger: #e5484d;
+  --color-info: #2f7cf6;
+
+  // elevation: barely there — a hairline and a long, faint shadow
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.06), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 12px 80px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+
+  // type: one grotesk
+  --font-ui: 'Onest', system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  // a task's title: the line the reader actually reads
+  --headline-size: 15px;
+  --headline-weight: 500;
+  --headline-leading: 1.4;
+  --headline-tracking: 0.005em;
+  // what sits under it
+  --meta-size: 12.5px;
+  --meta-weight: 450;
+  --meta-tracking: 0.012em;
+
+  // rows: the air above and below one, how far its hover fill reaches past
+  // its text, how round that fill is, and the fill itself. Rows are parted
+  // by space, never by rules
+  --row-pad: 10px;
+  --row-gap: 12px;
+  --row-bleed: 14px;
+  --radius-row: 16px;
+  --row-hover: rgba(64, 64, 64, 0.05);
+  // the page's side margin
+  --gutter: 24px;
+  // every control is a pill
+  --radius-control: 9999px;
+
+  // how much of a teammate's colour washes their avatar, and how far the
+  // letter on it is pulled toward the text colour
+  --avatar-wash: 14%;
+  --avatar-ink: 0%;
+
+  // motion: `fast` for small, immediate feedback, `base` for hover and state,
+  // `slow` for things entering and leaving
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  // keep in step with PRESENCE_MS in ui/usePresence.ts
+  --motion-slow: 240ms;
+}
+
+[data-theme='dark'] {
+  --color-bg: #0f0f0f;
+  --color-bg-subtle: rgba(255, 255, 255, 0.06);
+  --color-bg-hover: rgba(255, 255, 255, 0.08);
+  --color-bg-active: rgba(255, 255, 255, 0.14);
+  --color-surface: #181818;
+
+  --color-text: #f2f2f2;
+  --color-text-muted: #9a9a9a;
+  --color-text-faint: #6b6b6b;
+  --color-scroll-thumb: rgba(242, 242, 242, 0.18);
+
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-border-strong: #5c5c5c;
+
+  --color-accent: #f2f2f2;
+  --color-accent-soft: rgba(255, 255, 255, 0.08);
+  --color-accent-contrast: #0f0f0f;
+  --color-focus-ring: rgba(242, 242, 242, 0.25);
+
+  --color-success: #3dd68c;
+  --color-warning: #ffc53d;
+  --color-orange: #ff8b3e;
+  --color-danger: #ff6369;
+  --color-info: #5b9cff;
+
+  // dark needs a light ring: black shadows on a near-black page are invisible
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  --shadow-lg: 0 12px 80px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+
+  --row-hover: rgba(255, 255, 255, 0.05);
+
+  --avatar-wash: 24%;
+  --avatar-ink: 45%;
+}
+
+@media (max-width: #{$screen-sm-min - 0.02px}) {
+  :root {
+    --gutter: 16px;
+    --row-gap: 10px;
+    --row-bleed: 10px;
+  }
+}
+
+// motion is a nicety, never a requirement
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 1ms;
+    --motion-base: 1ms;
+    --motion-slow: 1ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

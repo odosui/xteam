@@ -1,0 +1,88 @@
+@use '../vars' as *;
+@use '../breakpoints' as *;
+
+// The bar stays put while the page scrolls under it, and lets a little of
+// the page show through.
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 300;
+  height: $topbar-height;
+  display: flex;
+  align-items: center;
+  gap: $unit0;
+  padding: 0 $unit2;
+  background-color: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  backdrop-filter: saturate(1.6) blur(14px);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: $unit0 + 1px;
+  padding: 0 $unit1;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  user-select: none;
+}
+
+.brand-mark {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--color-text-faint);
+}
+
+.project-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: $unit0 + 2px;
+  height: $unit5;
+  padding: 0 $unit1 + 2px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font-size: $text1;
+  font-weight: 600;
+  cursor: pointer;
+  @include transition(background-color);
+  @include press;
+
+  svg {
+    color: var(--color-text-muted);
+  }
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background-color: var(--color-bg-hover);
+  }
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: $unit0;
+  margin-left: auto;
+}
+
+.topbar-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $unit5;
+  height: $unit5;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  @include transition(color, background-color);
+  @include press;
+
+  &:hover {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+}

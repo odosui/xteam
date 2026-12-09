@@ -1,0 +1,445 @@
+@use '../vars' as *;
+@use '../breakpoints' as *;
+
+// THE TASKS
+//
+// Everything open is one list, most important first. Under it, what is
+// finished, folded away; under that, what the agents have suggested and
+// nobody has yet agreed to. Every row has the same things in the same
+// places: where it stands, what it is and how much it matters, who has it.
+.tasks {
+  grid-area: tasks;
+  min-width: 0;
+}
+
+// the first column of everything here: the plus, a row's state, a section's
+// mark all sit in it, so the text after them shares one edge
+$lead: 24px;
+
+.task-lead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $lead;
+  // as tall as a title's first line, so what it holds is centred on it
+  height: calc(var(--headline-size) * var(--headline-leading));
+  color: var(--color-text-muted);
+
+  &.is-done {
+    color: var(--color-success);
+  }
+}
+
+// ADDING ONE
+.task-add {
+  display: flex;
+  align-items: center;
+  gap: var(--row-gap);
+  height: 44px;
+  margin: 0 calc(-1 * var(--row-bleed)) $unit2;
+  padding: 0 var(--row-bleed);
+  border: 1px solid transparent;
+  border-radius: var(--radius-row);
+  background-color: var(--color-bg-subtle);
+  cursor: text;
+  @include transition(background-color, border-color, box-shadow);
+
+  &:focus-within {
+    border-color: var(--color-accent);
+    background-color: transparent;
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: var(--headline-size);
+    font-weight: 450;
+
+    // the field around it draws the focus; the input must not draw a second
+    &:focus,
+    &:focus-visible {
+      box-shadow: none;
+    }
+
+    &::placeholder {
+      color: var(--color-text-muted);
+    }
+  }
+}
+
+// "press return", shown only once there is something to add
+.task-add-hint {
+  flex: none;
+  padding: 2px $unit1;
+  border-radius: $radius-sm;
+  background-color: var(--color-bg-subtle);
+  font-size: 11px;
+  font-weight: 550;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+  opacity: 0;
+  @include transition(opacity);
+
+  &.is-shown {
+    opacity: 1;
+  }
+}
+
+// A ROW
+.task {
+  display: grid;
+  grid-template-columns: $lead minmax(0, 1fr) auto;
+  column-gap: var(--row-gap);
+  align-items: start;
+  margin: 0 calc(-1 * var(--row-bleed));
+  padding: var(--row-pad) var(--row-bleed);
+  border-radius: var(--radius-row);
+  @include transition(background-color);
+
+  &:hover,
+  &:has([aria-expanded='true']) {
+    background-color: var(--row-hover);
+  }
+}
+
+.task-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.task-title {
+  font-size: var(--headline-size);
+  font-weight: var(--headline-weight);
+  line-height: var(--headline-leading);
+  letter-spacing: var(--headline-tracking);
+  overflow-wrap: anywhere;
+
+  // finished: still readable, no longer asking to be read
+  .task.is-done & {
+    color: var(--color-text-muted);
+  }
+}
+
+// its number, what is happening to it, and when that last changed. The dot
+// between two of them trails the first, so a wrapped line never starts with
+// one; the badge that closes the line is set apart by its ring, not by a dot
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 2px;
+  font-size: var(--meta-size);
+  font-weight: var(--meta-weight);
+  letter-spacing: var(--meta-tracking);
+  color: var(--color-text-muted);
+
+  > *:not(:last-child):not(:has(+ .task-prio))::after {
+    content: '·';
+    margin: 0 $unit0 + 2px;
+    font-weight: 400;
+    color: var(--color-text-faint);
+  }
+}
+
+.task-id {
+  font-variant-numeric: tabular-nums;
+}
+
+// waiting on you: said in the text colour, so it is the line that stands out
+// of a column of grey
+.task.is-needs .task-note {
+  font-weight: 550;
+  color: var(--color-text);
+}
+
+// HOW MUCH IT MATTERS
+//
+// A badge closing the small print: the level as a word, in a ring of the
+// level's colour. It is also the control — a click opens the three
+// levels. Red, amber and grey: none of them a colour a state mark uses.
+// the space before the badge belongs to what precedes it, so a badge
+// wrapped onto a line of its own still starts on the text's edge
+.task-meta > *:has(+ .task-prio) {
+  margin-right: $unit1;
+}
+
+.task-prio {
+
+  .menu {
+    min-width: 168px;
+  }
+}
+
+.prio {
+  --tone: var(--color-border-strong);
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 $unit1 - 1px;
+  border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  border-radius: var(--radius-control);
+  background: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  // the word in the ring's colour, pulled a little toward the text so that
+  // amber on white can still be read
+  color: color-mix(in srgb, var(--tone), var(--color-text) 22%);
+  @include transition(background-color, border-color);
+
+  &.is-high {
+    --tone: var(--color-danger);
+  }
+
+  &.is-medium {
+    --tone: var(--color-warning);
+  }
+
+  &.is-low {
+    color: var(--color-text-muted);
+  }
+
+  // a suggestion nobody has weighed yet: an empty, dashed ring
+  &.is-unset {
+    border-style: dashed;
+    border-color: var(--color-border-strong);
+    font-weight: 500;
+    color: var(--color-text-muted);
+  }
+
+  // shown, not offered: a finished task's priority is history
+  &.is-static {
+    opacity: 0.6;
+  }
+}
+
+button.prio {
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    border-color: var(--tone);
+    background-color: color-mix(in srgb, var(--tone) 10%, transparent);
+  }
+}
+
+// the level's colour beside its name in the menu
+.prio-swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 $unit0;
+  border-radius: 50%;
+  background-color: var(--color-border-strong);
+
+  &.is-high {
+    background-color: var(--color-danger);
+  }
+
+  &.is-medium {
+    background-color: var(--color-warning);
+  }
+}
+
+// WHO HAS IT
+//
+// A pill holding the teammate; an empty seat when nobody does. Wide enough
+// for any name, so the avatars share one edge down the list.
+.task-assignee {
+  align-self: center;
+}
+
+.assignee {
+  display: inline-flex;
+  align-items: center;
+  gap: $unit1;
+  min-width: 100px;
+  height: $unit5 - 2px;
+  padding: 0 $unit2 0 $unit0 + 1px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  @include transition(background-color, color);
+  @include press;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background-color: var(--color-bg-active);
+  }
+
+  &.is-empty {
+    color: var(--color-text-muted);
+  }
+}
+
+.tasks-empty {
+  padding: $unit5 0;
+  font-size: $text1;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+// A SECTION
+//
+// Done and Suggested, each under a small heading with a count.
+.task-section {
+  margin-top: $unit5;
+  // clear of the top bar when the page is sent here from the project's head
+  scroll-margin-top: $topbar-height + $unit3;
+}
+
+.task-section-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--row-gap);
+  height: $unit5;
+  margin: 0 0 2px calc(-1 * var(--row-bleed));
+  padding: 0 $unit2 0 var(--row-bleed);
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+
+  // the heading that folds its section away
+  &.is-toggle {
+    cursor: pointer;
+    @include transition(background-color);
+    @include press;
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+    }
+  }
+}
+
+.task-section-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: $unit1;
+}
+
+.task-section-count {
+  font-size: $text0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.task-section-chevron {
+  margin-left: -$unit0;
+  color: var(--color-text-faint);
+  @include transition(transform);
+
+  .task-section.is-collapsed & {
+    transform: rotate(-90deg);
+  }
+}
+
+// what the section is, for the one that needs saying
+.task-section-note {
+  margin: 0 0 $unit1 calc(#{$lead} + var(--row-gap));
+  font-size: var(--meta-size);
+  font-weight: var(--meta-weight);
+  letter-spacing: var(--meta-tracking);
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+// A SUGGESTION
+//
+// Where a task says who has it, a suggestion offers its two ways out: into
+// the list, or away.
+.task-review {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.task-accept {
+  height: $unit5 - 4px;
+  padding: 0 $unit2 + 2px;
+  border: none;
+  border-radius: var(--radius-control);
+  background-color: var(--color-accent);
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--color-accent-contrast);
+  cursor: pointer;
+  @include transition(opacity);
+
+  &:hover {
+    opacity: 0.82;
+  }
+}
+
+.task-dismiss {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: $unit5 - 4px;
+  height: $unit5 - 4px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  @include transition(background-color, color);
+  @include press;
+
+  &:hover {
+    background-color: var(--color-bg-active);
+    color: var(--color-text);
+  }
+}
+
+// THE STATE MARKS
+.status {
+  flex: none;
+  display: block;
+
+  &--needs {
+    color: var(--color-orange);
+  }
+
+  &--working {
+    color: var(--color-info);
+    animation: spin 1.6s linear infinite;
+  }
+
+  &--todo {
+    color: var(--color-border-strong);
+  }
+
+  &--done {
+    color: var(--color-success);
+  }
+}
+
+// on a phone the name gives way to the title: the avatar alone says who
+@media (max-width: #{$screen-sm-min - 0.02px}) {
+  .assignee {
+    min-width: 0;
+    padding: 0 $unit0 + 1px;
+  }
+
+  .assignee-name {
+    display: none;
+  }
+}

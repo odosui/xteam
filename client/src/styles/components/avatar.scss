@@ -1,0 +1,54 @@
+@use '../vars' as *;
+
+// A TEAMMATE
+//
+// A circle washed in the teammate's colour with their initial on it — the one
+// place besides status where the interface is allowed a hue. A dot on its
+// edge says whether the instance behind it is up.
+.avatar {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--avatar-size, 20px);
+  height: var(--avatar-size, 20px);
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--hue) var(--avatar-wash), transparent);
+  font-size: calc(var(--avatar-size, 20px) * 0.5);
+  font-weight: 650;
+  line-height: 1;
+  color: color-mix(in srgb, var(--hue), var(--color-text) var(--avatar-ink));
+  user-select: none;
+
+  &--md {
+    --avatar-size: 24px;
+  }
+
+  &--lg {
+    --avatar-size: 36px;
+    font-size: 15px;
+  }
+
+  // nobody yet: an empty, dashed seat
+  &--empty {
+    background: none;
+    border: 1.5px dashed var(--color-border-strong);
+    color: var(--color-text-muted);
+  }
+}
+
+.avatar-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--avatar-ring, var(--color-bg));
+  background-color: var(--color-success);
+
+  &.is-offline {
+    background-color: var(--color-border-strong);
+  }
+}

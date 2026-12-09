@@ -1,0 +1,79 @@
+@use './reset';
+@use './theme';
+@use './motion';
+@use './vars' as *;
+@use './components/menu';
+@use './components/avatar';
+@use './app/topbar';
+@use './app/project';
+@use './app/tasks';
+@use './app/team';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  outline: none;
+}
+
+html,
+body {
+  background-color: var(--color-bg);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-ui);
+  font-size: $text1;
+  line-height: 1.4;
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--color-accent);
+}
+
+// controls take the page's type and colour rather than the browser's
+button,
+input {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+
+b,
+strong {
+  font-weight: 600;
+}
+
+::selection {
+  background-color: var(--color-bg-active);
+}
+
+// keyboard focus gets a soft ring everywhere; a mouse click does not
+:focus-visible {
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+* {
+  &::-webkit-scrollbar {
+    width: $unit0;
+    height: $unit0;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: $radius-sm;
+    background-color: var(--color-scroll-thumb);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

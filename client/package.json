@@ -1,0 +1,26 @@
+{
+  "name": "xteam-client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "check-types": "tsc --project tsconfig.json --noEmit"
+  },
+  "overrides": {
+    "react": "npm:@preact/compat@^18.3.2",
+    "react-dom": "npm:@preact/compat@^18.3.2"
+  },
+  "dependencies": {
+    "@primer/octicons-react": "^19.43.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "sass": "^1.109.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

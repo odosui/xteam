@@ -1,0 +1,83 @@
+@use 'sass:map';
+@use 'sass:meta';
+
+// The scales, borrowed whole from frontpage so the two apps measure alike.
+
+$topbar-height: 48px;
+
+$text0: 12px;
+$text1: 14px;
+$text2: 16px;
+$text3: 18px;
+$text4: 20px;
+$text5: 24px;
+$text6: 30px;
+$text7: 36px;
+
+$unit0: 4px;
+$unit1: 8px;
+$unit2: 12px;
+$unit3: 16px;
+$unit4: 24px;
+$unit5: 32px;
+$unit6: 48px;
+$unit7: 64px;
+$unit8: 96px;
+
+// the widest the page gets, and the team column beside the tasks
+$page-width: 1136px;
+$team-width: 304px;
+
+// RADII
+//
+// Soft corners, one step per size of thing: a tag, a control, a row or card,
+// a panel, a dialog. Circles use 50% and pills $radius-pill.
+$radius-xs: 4px;
+$radius-sm: 6px;
+$radius-md: 10px;
+$radius-lg: 14px;
+$radius-xl: 18px;
+$radius-pill: 999px;
+
+// MOTION
+//
+// The one way anything in the app transitions. Name the properties that move;
+// the duration and the easing come from the theme.
+//
+//   @include transition(background-color, color);
+//   @include transition(opacity, transform, $speed: slow);
+@mixin transition($props...) {
+  $speed: map.get(meta.keywords($props), 'speed') or base;
+  transition-property: $props;
+  transition-duration: var(--motion-#{$speed});
+  transition-timing-function: var(--motion-ease);
+}
+
+// a control held down: its background goes a step deeper, quickly, and eases
+// back on release. Colour only, never scale: text must not change size
+@mixin press($bg: var(--color-bg-active)) {
+  &:active:not(:disabled) {
+    background-color: $bg;
+    transition-duration: var(--motion-fast);
+  }
+}
+
+// POPOVERS
+//
+// Anything that opens over the page from a control. Hidden, it sits a little
+// off where it lands and slightly small; `.is-shown` (set by `usePresence`)
+// lets it settle into place, and removing it lets it lift away again before
+// it unmounts. It ignores the pointer while leaving.
+@mixin popover {
+  opacity: 0;
+  transform: translateY(-$unit1) scale(0.98);
+  transform-origin: top center;
+  pointer-events: none;
+  @include transition(opacity, transform, $speed: slow);
+
+  &.is-shown {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}

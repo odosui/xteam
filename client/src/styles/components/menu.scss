@@ -1,0 +1,100 @@
+@use '../vars' as *;
+
+// A DROPDOWN
+//
+// A control and the menu it opens. The menu hangs under the control, from
+// whichever edge it is told to, and flips above it when there is no room
+// below.
+.dropdown {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + #{$unit0 + 2px});
+  z-index: 200;
+  min-width: 232px;
+  padding: $unit0 + 2px;
+  border-radius: $radius-lg;
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  @include popover;
+
+  &.is-left {
+    left: -$unit0 - 2px;
+  }
+
+  &.is-right {
+    right: 0;
+  }
+
+  &.is-up {
+    top: auto;
+    bottom: calc(100% + #{$unit0 + 2px});
+    transform-origin: bottom center;
+
+    &:not(.is-shown) {
+      transform: translateY($unit1) scale(0.98);
+    }
+  }
+}
+
+.menu-label {
+  padding: $unit0 + 2px $unit1 + 2px $unit0;
+  font-size: $text0;
+  font-weight: 500;
+  letter-spacing: 0.012em;
+  color: var(--color-text-muted);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: $unit1 + 2px;
+  width: 100%;
+  min-height: $unit5 + 2px;
+  padding: $unit0 + 1px $unit1 + 2px;
+  border: none;
+  border-radius: $radius-md;
+  background: none;
+  font-size: $text1;
+  font-weight: 450;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  @include transition(background-color);
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--color-bg-hover);
+    box-shadow: none;
+  }
+}
+
+// the second, quieter thing an item says: where a teammate runs, how many
+// tasks a project holds
+.menu-item-hint {
+  font-size: $text0;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-item-end {
+  display: inline-flex;
+  align-items: center;
+  gap: $unit1;
+  margin-left: auto;
+  padding-left: $unit2;
+}
+
+.menu-item-check {
+  flex: none;
+  color: var(--color-text);
+}
+
+.menu-divider {
+  height: 1px;
+  margin: $unit0 + 2px $unit0;
+  background-color: var(--color-border);
+}

@@ -1,0 +1,185 @@
+@use '../vars' as *;
+@use '../breakpoints' as *;
+
+// THE PAGE
+//
+// One project: its name and where it stands across the top, its tasks down
+// the left, and the team that works them in a column on the right that stays
+// in view as the tasks scroll.
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) $team-width;
+  grid-template-areas:
+    'head team'
+    'tasks team';
+  column-gap: $unit7;
+  align-items: start;
+  max-width: $page-width;
+  margin: 0 auto;
+  padding: $unit5 var(--gutter) $unit8;
+  animation: panel-in var(--motion-slow) var(--motion-ease);
+}
+
+.project-head {
+  grid-area: head;
+  min-width: 0;
+  padding-bottom: $unit5;
+}
+
+.project-title {
+  font-size: $text6;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+}
+
+.project-desc {
+  margin-top: $unit1;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+// where the project lives: its folder and the branch it is on
+.project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $unit0 $unit3;
+  margin-top: $unit2;
+  font-size: var(--meta-size);
+  font-weight: var(--meta-weight);
+  letter-spacing: var(--meta-tracking);
+  color: var(--color-text-muted);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: $unit0 + 2px;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+}
+
+// WHERE IT STANDS
+//
+// Every task as a slice of one bar, by state, with the count of each under
+// it. The bar is the only place the four states sit side by side.
+.project-progress {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  margin-top: $unit4;
+}
+
+.project-progress-part {
+  min-width: 6px;
+  border-radius: $radius-pill;
+  @include transition(flex-grow, $speed: slow);
+
+  &.is-done {
+    background-color: var(--color-success);
+  }
+
+  &.is-working {
+    background-color: var(--color-info);
+  }
+
+  &.is-needs {
+    background-color: var(--color-orange);
+  }
+
+  &.is-todo {
+    background-color: var(--color-bg-active);
+  }
+}
+
+.project-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $unit0 $unit3 + 2px;
+  margin-top: $unit2;
+  font-size: var(--meta-size);
+  font-weight: var(--meta-weight);
+  letter-spacing: var(--meta-tracking);
+  color: var(--color-text-muted);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: $unit0 + 2px;
+  }
+
+  b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text);
+  }
+}
+
+// what the agents have proposed and nobody has looked at: not part of the
+// bar, since none of it is a task yet, and a way down to it
+.project-stats-more {
+  margin-left: auto;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: $unit0 + 2px;
+    margin: -2px (-$unit1);
+    padding: 2px $unit1;
+    border-radius: var(--radius-control);
+    color: inherit;
+    text-decoration: none;
+    @include transition(background-color, color);
+
+    &:hover {
+      background-color: var(--color-bg-hover);
+      color: var(--color-text);
+    }
+  }
+}
+
+.project-stat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+
+  &.is-done {
+    background-color: var(--color-success);
+  }
+
+  &.is-working {
+    background-color: var(--color-info);
+  }
+
+  &.is-needs {
+    background-color: var(--color-orange);
+  }
+
+  &.is-todo {
+    background-color: var(--color-border-strong);
+  }
+}
+
+// ON A NARROW SCREEN
+//
+// One column: the team moves up between the project and its tasks, and lies
+// on its side (see team.scss).
+@media (max-width: #{$screen-lg-min - 0.02px}) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'head'
+      'team'
+      'tasks';
+    padding-top: $unit4;
+  }
+
+  .project-head {
+    padding-bottom: $unit4;
+  }
+}

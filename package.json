@@ -1,0 +1,10 @@
+{
+  "name": "xteam",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "install-client": "npm install --prefix client",
+    "dev": "npm run dev --prefix client",
+    "build": "npm run build --prefix client"
+  }
+}

@@ -1,0 +1,172 @@
+@use '../vars' as *;
+@use '../breakpoints' as *;
+
+// THE TEAM
+//
+// Each teammate is a Claude running somewhere: which model, on which machine,
+// and what it is doing right now. Picking one narrows the tasks to theirs.
+.team {
+  grid-area: team;
+  position: sticky;
+  top: $topbar-height + $unit3;
+  min-width: 0;
+  // lines the heading up with the project's name across the page
+  padding-top: $unit1;
+}
+
+.team-head {
+  display: flex;
+  align-items: baseline;
+  gap: $unit1;
+  height: $unit4 + $unit0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.team-count {
+  font-size: $text0;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.team-clear {
+  margin-left: auto;
+  padding: 2px $unit1;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  font-size: $text0;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  @include transition(background-color, color);
+
+  &:hover {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+}
+
+.team-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 calc(-1 * #{$unit2});
+}
+
+.member {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: $unit2;
+  align-items: center;
+  width: 100%;
+  padding: $unit1 + 2px $unit2;
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  @include transition(background-color, opacity);
+  @include press;
+
+  &:hover {
+    background-color: var(--row-hover);
+  }
+
+  // picked: the tasks on the left are theirs
+  &.is-active {
+    background-color: var(--color-bg-active);
+  }
+
+  // not running: still there, stepped back
+  &.is-offline .member-main,
+  &.is-offline .avatar {
+    opacity: 0.55;
+  }
+}
+
+.member-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.member-name {
+  display: flex;
+  align-items: baseline;
+  gap: $unit1;
+  font-size: $text1;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+// which Claude it is
+.member-model {
+  font-size: $text0;
+  font-weight: 450;
+  color: var(--color-text-muted);
+}
+
+// where it runs, then what it is doing
+.member-line {
+  overflow: hidden;
+  font-size: var(--meta-size);
+  font-weight: var(--meta-weight);
+  letter-spacing: var(--meta-tracking);
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+
+  &.is-working {
+    color: var(--color-text);
+  }
+}
+
+// how many open tasks they hold in this project
+.member-load {
+  min-width: 22px;
+  padding: 2px $unit0 + 2px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-bg-subtle);
+  font-size: $text0;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--color-text-muted);
+
+  &.is-zero {
+    background: none;
+    color: var(--color-text-faint);
+  }
+}
+
+// ON A NARROW SCREEN
+//
+// The team lies on its side above the tasks and scrolls sideways.
+@media (max-width: #{$screen-lg-min - 0.02px}) {
+  .team {
+    position: static;
+    padding: 0 0 $unit4;
+  }
+
+  .team-list {
+    flex-direction: row;
+    gap: $unit0;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 calc(var(--gutter) - #{$unit2});
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .member {
+    flex: none;
+    width: 264px;
+  }
+}
