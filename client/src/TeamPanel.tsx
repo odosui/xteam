@@ -142,10 +142,7 @@ export function TeamPanel({
             )
           }
           const load = tasks.filter(
-            (t) =>
-              t.assigneeId === member.id &&
-              t.status !== 'done' &&
-              t.status !== 'suggested',
+            (t) => t.assigneeId === member.id && t.status !== 'done',
           ).length
           const active = member.id === selected
           return (

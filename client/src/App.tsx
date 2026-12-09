@@ -1,132 +1,132 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  DEFAULT_PRIORITY,
-  PROJECTS,
-  TASKS,
-  type Task,
-  nextTaskId,
-} from './data'
+import { hub, useHub, useRoute } from './api'
+import { Machines } from './Machines'
+import { ProjectForm } from './ProjectForm'
 import { ProjectHead } from './ProjectHead'
 import { TaskList } from './TaskList'
+import { teammates } from './team'
 import { TeamPanel } from './TeamPanel'
 import { TopBar } from './TopBar'
 import { useTheme } from './useTheme'
-import { useHub, useRoute } from './api'
-import { teammates } from './team'
-import { Machines } from './Machines'
+
+const REMEMBERED = 'xteam.project'
 
 export default function App() {
   const { theme, toggleTheme } = useTheme()
   const route = useRoute()
-  const { machines, members: hubMembers, online } = useHub()
-  const members = useMemo(() => teammates(hubMembers, machines), [hubMembers, machines])
-  const [projectId, setProjectId] = useState(PROJECTS[0]!.id)
-  const [tasks, setTasks] = useState<Task[]>(TASKS)
+  const { machines, members: hubMembers, projects, tasks, github, online } = useHub()
+  const members = useMemo(
+    () => teammates(hubMembers, machines, tasks),
+    [hubMembers, machines, tasks],
+  )
+
+  // the project that is open: the one last looked at, as long as it exists
+  const [projectId, setProjectId] = useState(() => localStorage.getItem(REMEMBERED))
+  const project = projects.find((p) => p.id === projectId) ?? projects[0] ?? null
+  const openProject = (id: string) => {
+    localStorage.setItem(REMEMBERED, id)
+    setProjectId(id)
+    setForm(null)
+  }
+
+  // the project form, when it is open: for a new one, or for this one
+  const [form, setForm] = useState<'new' | 'edit' | null>(null)
   // the teammate the list is narrowed to
   const [memberId, setMemberId] = useState<string | null>(null)
-
-  const project = PROJECTS.find((p) => p.id === projectId)!
-  const projectTasks = tasks.filter((t) => t.projectId === projectId)
   const member = members.find((m) => m.id === memberId) ?? null
-
-  // a teammate who has left takes nothing along: what was theirs is nobody's
   useEffect(() => {
-    if (!online) return
-    const here = new Set(members.map((m) => m.id))
-    setTasks((all) =>
-      all.some((t) => t.assigneeId && !here.has(t.assigneeId))
-        ? all.map((t) => (t.assigneeId && !here.has(t.assigneeId) ? { ...t, assigneeId: null } : t))
-        : all,
-    )
-    setMemberId((id) => (id && !here.has(id) ? null : id))
-  }, [members, online])
-  // a teammate's tasks, and what they have suggested
-  const shown = member
-    ? projectTasks.filter(
-        (t) => t.assigneeId === member.id || t.suggestedBy === member.id,
-      )
-    : projectTasks
+    if (memberId && online && !members.some((m) => m.id === memberId)) setMemberId(null)
+  }, [members, memberId, online])
 
-  const changeTask = (id: string, patch: Partial<Task>) =>
-    setTasks((all) => all.map((t) => (t.id === id ? { ...t, ...patch } : t)))
+  // "3m ago" is only true for a minute
+  const [, setClock] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => setClock((n) => n + 1), 30_000)
+    return () => clearInterval(timer)
+  }, [])
 
-  // a task added while looking at one teammate's list is theirs
-  const addTask = (title: string) =>
-    setTasks((all) => [
-      ...all,
-      {
-        id: nextTaskId(project, all),
-        projectId,
-        title,
-        status: 'todo',
-        priority: DEFAULT_PRIORITY,
-        assigneeId: memberId,
-        updated: 'now',
-      },
-    ])
-
-  // a suggestion taken on: it gets a number and joins the list, unassigned
-  const acceptTask = (id: string) =>
-    setTasks((all) =>
-      all.map((t) =>
-        t.id === id
-          ? {
-              ...t,
-              id: nextTaskId(project, all),
-              status: 'todo',
-              priority: t.priority ?? DEFAULT_PRIORITY,
-              note: undefined,
-              updated: 'now',
-            }
-          : t,
-      ),
-    )
-
-  const dismissTask = (id: string) =>
-    setTasks((all) => all.filter((t) => t.id !== id))
+  const projectTasks = project ? tasks.filter((t) => t.projectId === project.id) : []
+  const shown = member ? projectTasks.filter((t) => t.assigneeId === member.id) : projectTasks
 
   return (
     <>
       <TopBar
-        projects={PROJECTS}
+        projects={projects}
         tasks={tasks}
         current={project}
-        onSelectProject={setProjectId}
+        onSelectProject={openProject}
+        onNewProject={() => setForm('new')}
         route={route}
-        machinesNeedYou={machines.some((m) => m.state !== 'ready' && m.state !== 'setting-up')}
+        machinesNeedYou={machines.some(
+          (m) => m.state !== 'ready' && m.state !== 'setting-up',
+        )}
         theme={theme}
         onToggleTheme={toggleTheme}
       />
       {route === 'machines' ? (
         <Machines machines={machines} members={members} online={online} />
-      ) : (
-      /* keyed by project, so opening another one turns the page */
-      <div className="page" key={projectId}>
-        <TaskList
-          tasks={shown}
-          members={members}
-          emptyText={
-            member
-              ? `Nothing open in ${project.name} is assigned to ${member.name}.`
-              : 'Nothing open.'
-          }
-          onAdd={addTask}
-          onChange={changeTask}
-          onAccept={acceptTask}
-          onDismiss={dismissTask}
-        />
-        <aside className="side">
-          <ProjectHead project={project} tasks={projectTasks} />
-          <TeamPanel
-            members={members}
-            machines={machines}
-            hubOnline={online}
-            tasks={projectTasks}
-            selected={memberId}
-            onSelect={setMemberId}
+      ) : online === false ? (
+        <main className="page page--solo">
+          <p className="page-note">
+            The hub is not running, so there is nothing to show. Start it with{' '}
+            <code>npm run dev</code> in the project folder.
+          </p>
+        </main>
+      ) : online === null ? null : !project || form === 'new' ? (
+        // nothing yet, or something new: the form has the page to itself
+        <main className="page page--solo">
+          <ProjectForm
+            github={github}
+            onClose={projects.length > 0 ? () => setForm(null) : undefined}
+            onSaved={(saved) => openProject(saved.id)}
           />
-        </aside>
-      </div>
+        </main>
+      ) : (
+        /* keyed by project, so opening another one turns the page */
+        <div className="page" key={project.id}>
+          {form === 'edit' ? (
+            <main className="tasks">
+              <ProjectForm
+                existing={project}
+                github={github}
+                onClose={() => setForm(null)}
+                onSaved={() => setForm(null)}
+              />
+            </main>
+          ) : (
+            <TaskList
+              tasks={shown}
+              project={project}
+              members={members}
+              emptyText={
+                member
+                  ? `Nothing open in ${project.name} is assigned to ${member.name}.`
+                  : 'Nothing open. Add a task, then give it to somebody.'
+              }
+              // a new task is nobody's until you say whose, so it is shown
+              // among everybody's
+              onAdd={(title) => {
+                setMemberId(null)
+                return hub.addTask({ projectId: project.id, title })
+              }}
+            />
+          )}
+          <aside className="side">
+            <ProjectHead
+              project={project}
+              tasks={projectTasks}
+              onEdit={() => setForm('edit')}
+            />
+            <TeamPanel
+              members={members}
+              machines={machines}
+              hubOnline={online}
+              tasks={projectTasks}
+              selected={memberId}
+              onSelect={setMemberId}
+            />
+          </aside>
+        </div>
       )}
     </>
   )

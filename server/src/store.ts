@@ -1,7 +1,7 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { HubEvent, Machine, Member, Step, StepId } from './types.ts'
+import type { HubEvent, Machine, Member, Project, Step, StepId, Task } from './types.ts'
 
 /** Where the hub keeps what it knows: the machines, and the SSH host keys. */
 export const HOME = process.env.XTEAM_HOME ?? join(homedir(), '.xteam')
@@ -113,7 +113,7 @@ export function subscribe(listener: Listener) {
   return () => listeners.delete(listener)
 }
 
-function broadcast(event: HubEvent) {
+export function broadcast(event: HubEvent) {
   for (const listener of listeners) listener(event)
 }
 
@@ -140,4 +140,74 @@ function save() {
   const tmp = `${FILE}.tmp`
   writeFileSync(tmp, JSON.stringify(out, null, 2), { mode: 0o600 })
   renameSync(tmp, FILE)
+}
+
+// PROJECTS AND TASKS
+function read<T>(file: string): T[] {
+  try {
+    return JSON.parse(readFileSync(file, 'utf8')) as T[]
+  } catch {
+    return []
+  }
+}
+
+function write(file: string, data: unknown) {
+  const tmp = `${file}.tmp`
+  writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 })
+  renameSync(tmp, file)
+}
+
+const PROJECTS_FILE = join(HOME, 'projects.json')
+const TASKS_FILE = join(HOME, 'tasks.json')
+export const LOGS = join(HOME, 'logs')
+mkdirSync(LOGS, { recursive: true, mode: 0o700 })
+
+let projects = read<Project>(PROJECTS_FILE)
+let tasks = read<Task>(TASKS_FILE)
+
+export const allProjects = () => projects
+export const findProject = (id: string) => projects.find((p) => p.id === id)
+
+export function addProject(project: Project) {
+  projects.push(project)
+  projectsChanged()
+}
+
+export function removeProject(id: string) {
+  projects = projects.filter((p) => p.id !== id)
+  projectsChanged()
+}
+
+export function projectsChanged() {
+  write(PROJECTS_FILE, projects)
+  broadcast({ type: 'projects', projects })
+}
+
+export const allTasks = () => tasks
+export const findTask = (id: string) => tasks.find((t) => t.id === id)
+
+export function addTask(task: Task) {
+  tasks.push(task)
+  tasksChanged()
+}
+
+export function removeTask(id: string) {
+  const task = findTask(id)
+  if (!task) return
+  tasks = tasks.filter((t) => t !== task)
+  rmSync(join(LOGS, `${task.uid}.jsonl`), { force: true })
+  tasksChanged()
+}
+
+// a task being worked on changes every few seconds — each thing its agent
+// does is a change — so changes are gathered for a moment, as for machines
+let tasksFlush: NodeJS.Timeout | null = null
+
+/** Say that a task changed: tell the UIs, and write it down. */
+export function tasksChanged() {
+  tasksFlush ??= setTimeout(() => {
+    tasksFlush = null
+    write(TASKS_FILE, tasks)
+    broadcast({ type: 'tasks', tasks })
+  }, 80)
 }

@@ -1,0 +1,171 @@
+# xteam
+
+A hub for a team of Claude agents. You give tasks to named teammates; each
+teammate is a Claude model on a machine you own; the work happens in
+containers on that machine, in the background, and comes back to you for
+review.
+
+```sh
+npm run install-all
+npm run dev            # hub on 127.0.0.1:4317, UI on http://localhost:5173
+npm run dev-vps up     # optional: a local container that stands in for a VPS
+```
+
+## The parts
+
+```mermaid
+flowchart LR
+  subgraph laptop["Your computer"]
+    ui["UI<br/>(Preact, Vite)"]
+    hub["Hub<br/>(Node, no dependencies)"]
+    state[("~/.xteam<br/>machines, team, projects,<br/>tasks, logs, GitHub token")]
+    ui -- "HTTP + server-sent events" --> hub
+    hub --- state
+  end
+
+  subgraph machine["A machine (VPS, or a local container posing as one)"]
+    docker["Docker"]
+    mirror[("Clean copies<br/>of the repos")]
+    subgraph task["One container per task run"]
+      claude["Claude Code<br/>+ the task's checkout"]
+    end
+    docker --> task
+    mirror -. "checkout" .-> task
+  end
+
+  hub -- "SSH: shell scripts<br/>over stdin" --> docker
+  hub -- "REST: pull requests,<br/>merges" --> github["GitHub"]
+  mirror -- "fetch / push<br/>(hub's token, per call)" --> github
+  claude -- "Claude subscription" --> anthropic["Anthropic"]
+```
+
+- **UI** (`client/`): shows what the hub knows and sends it your decisions.
+  It holds no state of its own beyond which project is open.
+- **Hub** (`server/`): the only thing that acts. It keeps all state as JSON
+  files in `~/.xteam`, listens on localhost only, and reaches machines with
+  the system `ssh`. Local and remote machines are the same to it.
+- **Machine**: anything with SSH and root. The hub installs Docker, builds
+  the agent image, and stores the Claude sign-in there. Nothing of xteam
+  runs on it permanently except one idle runner container; there is no
+  agent daemon to keep alive or upgrade.
+- **Remote scripts** (`server/remote/*.sh`): everything the hub does on a
+  machine is one of these, piped to `bash -s`. They answer in
+  `::fact key=value` lines.
+
+## A task's life
+
+```mermaid
+stateDiagram-v2
+  [*] --> ToDo: you add it
+  ToDo --> Working: assigned, and the teammate is free
+  Working --> NeedsYou: says it is done, asks a question, or fails
+  Working --> ToDo: machine unreachable (retried)
+  NeedsYou --> ToDo: you send it back, answer, or retry
+  NeedsYou --> Done: you accept (merges its pull requests)
+  Done --> [*]
+
+  ToDo: To do
+  NeedsYou: Needs you
+```
+
+The hub wakes agents, not the other way round: when a task is assigned, and
+on a timer for retries. A teammate has one task at a time, highest priority
+first. An agent can take a task as far as *Needs you*; only you make it
+*Done*. Sending a task back resumes the same Claude session, so the agent
+remembers what it did.
+
+## A run, and how code reaches GitHub
+
+A project has any number of GitHub repositories. The agent finds all of them
+checked out side by side, commits on a task branch, and never sees a GitHub
+credential. The hub moves the commits out and pushes them itself.
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant Hub
+  participant M as Machine
+  participant A as Agent container
+  participant GH as GitHub
+
+  You->>Hub: assign task
+  Hub->>M: prepare (SSH)
+  M->>GH: fetch repos into clean copies (hub's token)
+  M->>M: check out each repo on the task branch
+  Hub->>M: start
+  M->>A: docker run, detached, time-limited
+  loop every few seconds
+    Hub->>M: poll the run's output
+    M-->>Hub: what the agent said and did
+  end
+  A-->>M: exits; last message starts STATUS: done / question
+  Hub->>M: collect: which repos have new commits
+  M->>M: bundle the commits, load them into the clean copy
+  M->>GH: push the task branch (hub's token, never forced)
+  Hub->>GH: open a pull request per changed repo
+  Hub-->>You: Needs you: summary + pull requests
+  You->>Hub: accept
+  Hub->>GH: merge
+```
+
+What keeps this safe:
+
+- The agent's container has no capabilities, no GitHub token, and only its
+  own task directory. It does have the network and full permissions inside
+  the container.
+- Commits leave the agent's checkout as a `git bundle`, made by a container
+  with no network, and are verified as they are loaded into a copy of the
+  repo the agent never touched. Pushes come from that copy, with hooks off.
+- The GitHub token lives in `~/.xteam/github.json`. It travels to a machine
+  only inside a script's text, for the one command that needs it, and is
+  never written there, shown in the UI, or logged.
+- The Claude token lives on the machine in `/etc/xteam/claude.env`, readable
+  by root, and is handed to containers as an environment file.
+
+## Where things are
+
+```
+client/src/
+  App.tsx            which page is showing
+  api.ts             the hub's HTTP calls and the live state hook
+  TaskList.tsx       a project's tasks
+  TaskDetail.tsx     a task, opened: result, decisions, history
+  ProjectForm.tsx    a project's repos; the GitHub token
+  TeamPanel.tsx      teammates: a name, a machine, a model
+  Machines.tsx       machine setup, step by step
+  ui/, styles/       shared controls and SCSS
+
+server/src/
+  main.ts            HTTP server, machine and member routes, events
+  routes.ts          project, task and GitHub routes
+  store.ts           state in ~/.xteam, change events
+  types.ts           the data model, shared with the client
+  ssh.ts             running scripts on machines
+  setup.ts login.ts  machine setup; Claude sign-in
+  members.ts         teammates and their checks
+  github.ts          the GitHub REST calls
+  runs/              the task engine
+    start.ts           picks the next task per teammate, starts it
+    follow.ts          polls a run, reads its outcome
+    publish.ts         pushes and opens pull requests
+    decisions.ts       accept, send back, stop, clean up
+    machine.ts         runs a task script on a machine
+    prompts.ts log.ts state.ts wake.ts
+
+server/remote/       the shell scripts run on machines
+  connect docker image runner verify ...   setup steps
+  task-prepare task-start task-poll task-collect
+  task-push task-stop task-clean           one task run
+
+dev/vps/, scripts/dev-vps.sh    the local stand-in VPS
+```
+
+On a machine: `/var/lib/xteam/repos/` holds the clean repo copies and
+`/var/lib/xteam/tasks/<task>/` each task's checkout, output and Claude
+session.
+
+## Settings
+
+Environment variables for the hub: `XTEAM_HOME` (state folder, default
+`~/.xteam`), `XTEAM_PORT` (4317), `XTEAM_WAKE_SECONDS` (retry timer, 60),
+`XTEAM_RUN_MINUTES` (time limit for one run, 60).

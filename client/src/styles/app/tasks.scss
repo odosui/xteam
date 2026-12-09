@@ -114,7 +114,13 @@ $lead: 24px;
   gap: 2px;
 }
 
+// the title is what opens the task
 .task-title {
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
   font-size: var(--headline-size);
   font-weight: var(--headline-weight);
   line-height: var(--headline-leading);
@@ -157,6 +163,28 @@ $lead: 24px;
 .task.is-needs .task-note {
   font-weight: 550;
   color: var(--color-text);
+
+  &.is-failed {
+    color: var(--color-danger);
+  }
+}
+
+// what it is doing right now: one line, however long the command
+.task.is-working .task-note {
+  max-width: 46ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-pulls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tasks-error {
+  margin: $unit1 0;
 }
 
 // HOW MUCH IT MATTERS
@@ -441,5 +469,202 @@ button.prio {
 
   .assignee-name {
     display: none;
+  }
+}
+
+// A TASK, OPENED
+//
+// Under its row and in line with its title: what was asked, what came of
+// it, and the decision that is yours. The result sits on a card of page
+// white, lifted out of the row's wash, because it is the thing to read.
+.task-detail {
+  grid-column: 2 / -1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $unit2 + 2px;
+  margin-top: $unit2;
+  padding-bottom: $unit0;
+}
+
+.task-description.is-fixed {
+  font-size: $text1;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+}
+
+.task-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $unit1;
+}
+
+.task-state-line {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+
+  b {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+}
+
+// what you said, on its way to the agent
+.task-quote {
+  padding-left: $unit2;
+  border-left: 2px solid var(--color-border-strong);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+}
+
+.task-result {
+  padding: $unit3;
+  border-radius: $radius-lg;
+  background-color: var(--color-bg);
+}
+
+.task-result-head {
+  margin-bottom: $unit1;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.task-problem {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--color-danger);
+}
+
+.task-notice {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.task-pull-list {
+  display: flex;
+  flex-direction: column;
+  gap: $unit0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: $unit1;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: $unit0 + 2px;
+    font-size: 13px;
+    font-weight: 550;
+    text-decoration: none;
+    color: inherit;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .is-open {
+    color: var(--color-success);
+  }
+
+  .is-merged {
+    color: #8957e5;
+  }
+}
+
+.task-pull-state {
+  font-size: $text0;
+  color: var(--color-text-muted);
+}
+
+.task-reply {
+  display: flex;
+  flex-direction: column;
+  gap: $unit1;
+}
+
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $unit0 + 2px;
+}
+
+// the small print under an open task: its history, its branch, the way out
+.task-foot {
+  display: flex;
+  align-items: baseline;
+  gap: $unit3;
+  font-size: $text0;
+  color: var(--color-text-muted);
+
+  .is-danger {
+    margin-left: auto;
+  }
+}
+
+.task-branch {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-faint);
+}
+
+// what happened, a line each: what the agent said in plain type, what it
+// did in mono, the hub's own notes greyed, your words in bold
+.task-log {
+  position: relative;
+  max-height: 360px;
+  overflow-y: auto;
+  padding: $unit2 $unit2 + 2px;
+  border-radius: $radius-md;
+  background-color: var(--color-bg);
+}
+
+.task-log-line {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: $unit1;
+  padding: 2px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  time {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.7;
+    color: var(--color-text-faint);
+  }
+
+  span {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &.is-do span {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--color-text-muted);
+  }
+
+  &.is-hub span {
+    color: var(--color-text-muted);
+  }
+
+  &.is-you span {
+    font-weight: 600;
   }
 }

@@ -2,11 +2,19 @@ import { useState } from 'react'
 import {
   CheckCircleFillIcon,
   ChevronDownIcon,
-  LightBulbIcon,
+  GitPullRequestIcon,
   PlusIcon,
-  XIcon,
 } from '@primer/octicons-react'
-import { type Task, STATUS_LABEL, byPriority } from './data'
+import { hub } from './api'
+import {
+  type Project,
+  type Task,
+  STATUS_LABEL,
+  ago,
+  byPriority,
+  standing,
+} from './data'
+import { TaskDetail } from './TaskDetail'
 import type { Teammate } from './team'
 import { Avatar } from './ui/Avatar'
 import { Dropdown, MenuItem } from './ui/Dropdown'
@@ -16,59 +24,62 @@ import { useFlip } from './ui/useFlip'
 
 type Props = {
   tasks: Task[]
+  project: Project
   members: Teammate[]
   /** Shown when nothing is open. */
   emptyText: string
-  onAdd: (title: string) => void
-  onChange: (id: string, patch: Partial<Task>) => void
-  /** A suggestion taken on, and one turned down. */
-  onAccept: (id: string) => void
-  onDismiss: (id: string) => void
+  onAdd: (title: string) => Promise<unknown>
 }
 
 /**
- * A project's tasks, in three parts: everything open as one list, most
- * important first; what is finished, folded away under it; and what the
- * agents have suggested, which is not in the list until it is looked at.
+ * A project's tasks: everything open as one list, most important first, and
+ * what is finished folded away under it. A task opens in place to show what
+ * its agent did and to take your decision.
  */
-export function TaskList({
-  tasks,
-  members,
-  emptyText,
-  onAdd,
-  onChange,
-  onAccept,
-  onDismiss,
-}: Props) {
+export function TaskList({ tasks, project, members, emptyText, onAdd }: Props) {
   const [showDone, setShowDone] = useState(false)
+  // the task that is open, if one is
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  const open = tasks
-    .filter((t) => t.status !== 'done' && t.status !== 'suggested')
-    .sort(byPriority)
+  const open = tasks.filter((t) => t.status !== 'done').sort(byPriority)
   const done = tasks.filter((t) => t.status === 'done').sort(byPriority)
-  // in the order they came in: triage should not shuffle what is being read
-  const suggested = tasks.filter((t) => t.status === 'suggested')
 
   const flip = useFlip(open.map((t) => t.id).join())
 
+  const change = (id: string, patch: Parameters<typeof hub.updateTask>[1]) => {
+    setError(null)
+    hub.updateTask(id, patch).catch((failure: Error) => setError(failure.message))
+  }
+
+  const row = (task: Task, moving: boolean) => (
+    <TaskRow
+      key={task.id}
+      rowRef={moving ? flip(task.id) : undefined}
+      task={task}
+      project={project}
+      members={members}
+      open={task.id === openId}
+      onToggle={() => setOpenId(task.id === openId ? null : task.id)}
+      onChange={change}
+    />
+  )
+
   return (
     <main className="tasks">
-      <AddTask onAdd={onAdd} />
+      <AddTask
+        onAdd={(title) => {
+          setError(null)
+          onAdd(title).catch((failure: Error) => setError(failure.message))
+        }}
+      />
+
+      {error && <p className="form-error tasks-error">{error}</p>}
 
       {open.length === 0 ? (
         <p className="tasks-empty">{emptyText}</p>
       ) : (
-        <ul className="task-list">
-          {open.map((task) => (
-            <TaskRow
-              key={task.id}
-              rowRef={flip(task.id)}
-              task={task}
-              members={members}
-              onChange={onChange}
-            />
-          ))}
-        </ul>
+        <ul className="task-list">{open.map((task) => row(task, true))}</ul>
       )}
 
       {done.length > 0 && (
@@ -91,47 +102,8 @@ export function TaskList({
             </button>
           </h2>
           {showDone && (
-            <ul className="task-list">
-              {done.map((task) => (
-                <TaskRow
-                  key={task.id}
-                  task={task}
-                  members={members}
-                  onChange={onChange}
-                />
-              ))}
-            </ul>
+            <ul className="task-list">{done.map((task) => row(task, false))}</ul>
           )}
-        </section>
-      )}
-
-      {suggested.length > 0 && (
-        <section className="task-section" id="suggested">
-          <h2 className="task-section-head">
-            <span className="task-lead">
-              <LightBulbIcon size={16} />
-            </span>
-            <span className="task-section-name">
-              Suggested
-              <span className="task-section-count">{suggested.length}</span>
-            </span>
-          </h2>
-          <p className="task-section-note">
-            Proposed by the team along the way. Nothing here is in the list
-            until you add it.
-          </p>
-          <ul className="task-list">
-            {suggested.map((task) => (
-              <SuggestedRow
-                key={task.id}
-                task={task}
-                by={members.find((m) => m.id === task.suggestedBy) ?? null}
-                onChange={onChange}
-                onAccept={onAccept}
-                onDismiss={onDismiss}
-              />
-            ))}
-          </ul>
         </section>
       )}
     </main>
@@ -174,18 +146,37 @@ function AddTask({ onAdd }: { onAdd: (title: string) => void }) {
 
 type RowProps = {
   task: Task
+  project: Project
   members: Teammate[]
-  onChange: (id: string, patch: Partial<Task>) => void
+  open: boolean
+  onToggle: () => void
+  onChange: (id: string, patch: Parameters<typeof hub.updateTask>[1]) => void
   rowRef?: (el: HTMLElement | null) => void
 }
 
-/** A task: where it stands, what it is and how much it matters, who has it. */
-function TaskRow({ task, members, onChange, rowRef }: RowProps) {
+/**
+ * A task: where it stands, what it is and how much it matters, who has it.
+ * Giving it to somebody is what starts it.
+ */
+function TaskRow({
+  task,
+  project,
+  members,
+  open,
+  onToggle,
+  onChange,
+  rowRef,
+}: RowProps) {
   const assignee = members.find((m) => m.id === task.assigneeId) ?? null
   const finished = task.status === 'done'
+  const running = task.status === 'working'
+  const state = standing(task)
 
   return (
-    <li className={`task is-${task.status}`} ref={rowRef}>
+    <li
+      className={`task is-${task.status}${open ? ' is-open' : ''}`}
+      ref={rowRef}
+    >
       <span
         className="task-lead"
         role="img"
@@ -196,11 +187,30 @@ function TaskRow({ task, members, onChange, rowRef }: RowProps) {
       </span>
 
       <div className="task-main">
-        <span className="task-title">{task.title}</span>
+        <button
+          type="button"
+          className="task-title"
+          aria-expanded={open}
+          onClick={onToggle}
+        >
+          {task.title}
+        </button>
         <span className="task-meta">
           <span className="task-id">{task.id}</span>
-          {task.note && <span className="task-note">{task.note}</span>}
-          <span>{task.updated}</span>
+          {state && (
+            <span
+              className={`task-note${task.status === 'needs' ? ` is-${task.need}` : ''}`}
+            >
+              {state}
+            </span>
+          )}
+          {task.pulls.length > 0 && (
+            <span className="task-pulls">
+              <GitPullRequestIcon size={12} />
+              {task.pulls.length === 1 ? `#${task.pulls[0]!.number}` : task.pulls.length}
+            </span>
+          )}
+          <span>{ago(task.updatedAt)}</span>
           <PriorityBadge
             value={task.priority}
             onChange={
@@ -215,7 +225,7 @@ function TaskRow({ task, members, onChange, rowRef }: RowProps) {
       <Dropdown
         align="right"
         className="task-assignee"
-        label="Assign to"
+        label={running ? 'Being worked on' : 'Assign to'}
         trigger={(props) => (
           <button
             {...props}
@@ -232,104 +242,55 @@ function TaskRow({ task, members, onChange, rowRef }: RowProps) {
           </button>
         )}
       >
-        {(close) => (
-          <>
-            {members.map((member) => (
+        {(close) =>
+          running || finished ? (
+            <p className="menu-note">
+              {running
+                ? `${assignee?.name ?? 'Somebody'} is working on it. Stop the run to give it to somebody else.`
+                : 'It is done.'}
+            </p>
+          ) : (
+            <>
+              {members.map((member) => (
+                <MenuItem
+                  key={member.id}
+                  checked={member.id === task.assigneeId}
+                  hint={
+                    member.presence === 'offline'
+                      ? 'offline'
+                      : member.machineName
+                  }
+                  onSelect={() => {
+                    onChange(task.id, { assigneeId: member.id })
+                    close()
+                  }}
+                >
+                  <Avatar member={member} size="md" presence />
+                  {member.name}
+                </MenuItem>
+              ))}
+              {members.length === 0 && (
+                <p className="menu-note">
+                  Nobody on the team yet. Add a teammate in the Team panel.
+                </p>
+              )}
+              <div className="menu-divider" />
               <MenuItem
-                key={member.id}
-                checked={member.id === task.assigneeId}
-                hint={
-                  member.presence === 'offline' ? 'offline' : member.machineName
-                }
+                checked={assignee === null}
                 onSelect={() => {
-                  onChange(task.id, { assigneeId: member.id })
+                  onChange(task.id, { assigneeId: null })
                   close()
                 }}
               >
-                <Avatar member={member} size="md" presence />
-                {member.name}
+                <Avatar member={null} size="md" />
+                No one
               </MenuItem>
-            ))}
-            {members.length === 0 && (
-              <p className="menu-note">
-                Nobody on the team yet. Add a teammate in the Team panel.
-              </p>
-            )}
-            <div className="menu-divider" />
-            <MenuItem
-              checked={assignee === null}
-              onSelect={() => {
-                onChange(task.id, { assigneeId: null })
-                close()
-              }}
-            >
-              <Avatar member={null} size="md" />
-              No one
-            </MenuItem>
-          </>
-        )}
+            </>
+          )
+        }
       </Dropdown>
-    </li>
-  )
-}
 
-type SuggestedProps = {
-  task: Task
-  by: Teammate | null
-  onChange: (id: string, patch: Partial<Task>) => void
-  onAccept: (id: string) => void
-  onDismiss: (id: string) => void
-}
-
-/**
- * Something an agent thinks should be done: who proposed it and why, with
- * the two decisions it is waiting for — how much it matters, and whether it
- * goes in the list at all.
- */
-function SuggestedRow({
-  task,
-  by,
-  onChange,
-  onAccept,
-  onDismiss,
-}: SuggestedProps) {
-  return (
-    <li className="task is-suggested">
-      <span className="task-lead" title={by ? `Suggested by ${by.name}` : undefined}>
-        <Avatar member={by} size="md" />
-      </span>
-
-      <div className="task-main">
-        <span className="task-title">{task.title}</span>
-        <span className="task-meta">
-          {by && <span>{by.name}</span>}
-          {task.note && <span>{task.note}</span>}
-          <span>{task.updated}</span>
-          <PriorityBadge
-            value={task.priority}
-            onChange={(priority) => onChange(task.id, { priority })}
-          />
-        </span>
-      </div>
-
-      <div className="task-review">
-        <button
-          type="button"
-          className="task-accept"
-          onClick={() => onAccept(task.id)}
-        >
-          Add
-        </button>
-        <button
-          type="button"
-          className="task-dismiss"
-          title="Dismiss"
-          aria-label="Dismiss"
-          onClick={() => onDismiss(task.id)}
-        >
-          <XIcon size={14} />
-        </button>
-      </div>
+      {open && <TaskDetail task={task} project={project} assignee={assignee} />}
     </li>
   )
 }

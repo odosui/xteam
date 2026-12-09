@@ -38,8 +38,182 @@
   }
 }
 
+// a page with one thing on it: the form for a project, or a word about
+// why there is nothing to show
+.page--solo {
+  display: block;
+  max-width: 600px + 2 * 24px;
+}
+
+.page-note {
+  font-size: $text1;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
 .project-head {
   min-width: 0;
+}
+
+.project-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $unit1;
+
+  .icon-btn {
+    margin: -1px (-$unit0) 0 0;
+  }
+}
+
+// the repositories its tasks are about, and the branch work starts from
+.project-repos {
+  display: flex;
+  flex-direction: column;
+  gap: $unit0;
+  margin-top: $unit2;
+  font-size: var(--meta-size);
+  font-weight: var(--meta-weight);
+  letter-spacing: var(--meta-tracking);
+  color: var(--color-text-muted);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 $unit2;
+  }
+
+  a,
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: $unit0 + 2px;
+    min-width: 0;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  a:hover {
+    color: var(--color-text);
+  }
+
+  code {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.project-norepo {
+  margin-top: $unit2;
+  font-size: var(--meta-size);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+// MAKING OR CHANGING A PROJECT
+.project-form-title {
+  font-size: $text5;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.project-form-lead {
+  margin-top: $unit0 + 2px;
+  font-size: $text1;
+  line-height: 1.45;
+  color: var(--color-text-muted);
+}
+
+.project-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: $unit3;
+  margin-top: $unit4;
+
+  textarea {
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+}
+
+.project-form-actions {
+  display: flex;
+  gap: $unit0;
+}
+
+// the hub's one GitHub token: said plainly, since it is a secret being
+// asked for
+.github {
+  display: flex;
+  flex-direction: column;
+  gap: $unit2;
+  margin-top: $unit5;
+  padding-top: $unit4;
+  border-top: 1px solid var(--color-border);
+}
+
+.github-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.github-text,
+.github-steps,
+.github-state {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+
+  b {
+    font-weight: 600;
+    color: var(--color-text);
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: $unit0;
+    color: var(--color-text);
+    text-underline-offset: 2px;
+  }
+}
+
+.github-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: $unit3 + $unit0;
+  list-style: decimal;
+}
+
+.github-state {
+  display: flex;
+  align-items: center;
+  gap: $unit0 + 2px;
+
+  .link {
+    margin-left: $unit1;
+  }
+}
+
+.github-ok {
+  color: var(--color-success);
+}
+
+.github-row {
+  display: flex;
+  gap: $unit0 + 2px;
+
+  .input {
+    flex: 1;
+    height: $unit5;
+  }
 }
 
 .project-title {

@@ -1,13 +1,15 @@
-import { ChevronDownIcon, MoonIcon, SunIcon } from '@primer/octicons-react'
+import { ChevronDownIcon, MoonIcon, PlusIcon, SunIcon } from '@primer/octicons-react'
 import type { Project, Task } from './data'
 import type { Theme } from './useTheme'
-import { Dropdown, MenuItem } from './ui/Dropdown'
+import { Dropdown, MenuAction, MenuItem } from './ui/Dropdown'
 
 type Props = {
   projects: Project[]
   tasks: Task[]
-  current: Project
+  /** Nobody has made a project yet: null. */
+  current: Project | null
   onSelectProject: (id: string) => void
+  onNewProject: () => void
   route: 'tasks' | 'machines'
   /** A machine is waiting for something only a person can do. */
   machinesNeedYou: boolean
@@ -20,18 +22,14 @@ export function TopBar({
   tasks,
   current,
   onSelectProject,
+  onNewProject,
   route,
   machinesNeedYou,
   theme,
   onToggleTheme,
 }: Props) {
   const openIn = (project: Project) =>
-    tasks.filter(
-      (t) =>
-        t.projectId === project.id &&
-        t.status !== 'done' &&
-        t.status !== 'suggested',
-    ).length
+    tasks.filter((t) => t.projectId === project.id && t.status !== 'done').length
 
   return (
     <header className="topbar">
@@ -57,7 +55,7 @@ export function TopBar({
         </a>
       </nav>
 
-      {route === 'tasks' && (
+      {route === 'tasks' && current && (
       <Dropdown
         label="Projects"
         trigger={(props) => (
@@ -67,21 +65,33 @@ export function TopBar({
           </button>
         )}
       >
-        {(close) =>
-          projects.map((project) => (
-            <MenuItem
-              key={project.id}
-              checked={project.id === current.id}
-              hint={`${openIn(project)} open`}
+        {(close) => (
+          <>
+            {projects.map((project) => (
+              <MenuItem
+                key={project.id}
+                checked={project.id === current.id}
+                hint={`${openIn(project)} open`}
+                onSelect={() => {
+                  onSelectProject(project.id)
+                  close()
+                }}
+              >
+                {project.name}
+              </MenuItem>
+            ))}
+            <div className="menu-divider" />
+            <MenuAction
               onSelect={() => {
-                onSelectProject(project.id)
                 close()
+                onNewProject()
               }}
             >
-              {project.name}
-            </MenuItem>
-          ))
-        }
+              <PlusIcon size={14} />
+              New project
+            </MenuAction>
+          </>
+        )}
       </Dropdown>
       )}
 

@@ -1,4 +1,4 @@
-import type { Machine, Member, ModelAlias } from './api'
+import type { Machine, Member, ModelAlias, Task } from './api'
 
 export type Presence = 'working' | 'idle' | 'offline'
 
@@ -57,11 +57,26 @@ function machineTrouble(machine: Machine | undefined) {
   }
 }
 
-export function teammates(members: Member[], machines: Machine[]): Teammate[] {
+export function teammates(members: Member[], machines: Machine[], tasks: Task[]): Teammate[] {
   return members.map((member) => {
     const machine = machines.find((m) => m.id === member.machineId)
     const trouble = machineTrouble(machine)
     const ready = !trouble && member.state === 'ready'
+    const current = tasks.find((t) => t.assigneeId === member.id && t.status === 'working')
+    if (current) {
+      return {
+        id: member.id,
+        name: member.name,
+        hue: member.hue,
+        model: member.model,
+        modelLabel: modelLabel(member),
+        machineId: member.machineId,
+        machineName: machine?.name ?? 'No machine',
+        presence: 'working',
+        status: `Working on ${current.id}`,
+        problem: null,
+      }
+    }
     return {
       id: member.id,
       name: member.name,

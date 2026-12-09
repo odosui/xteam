@@ -1,8 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http'
+import { Refusal, body, send } from './http.ts'
 import { cancelLogin, startLogin, submitCode } from './login.ts'
+import { githubStatus } from './github.ts'
 import { MODELS, checkMember, createMember } from './members.ts'
+import { routeGitHub, routeProjects, routeTasks } from './routes.ts'
+import { resumeRuns } from './runs/start.ts'
+import { wake } from './runs/wake.ts'
 import { checkMachine, runSetup, storeToken } from './setup.ts'
 import { expandHome, forgetHostKey } from './ssh.ts'
 import {
@@ -10,6 +15,8 @@ import {
   addMachine,
   allMachines,
   allMembers,
+  allProjects,
+  allTasks,
   findMachine,
   findMember,
   freshSteps,
@@ -29,14 +36,6 @@ import type { HubEvent, Machine, ModelAlias, NewMachine, NewMember } from './typ
 
 const PORT = Number(process.env.XTEAM_PORT ?? 4317)
 
-class Refusal extends Error {
-  status: number
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
-  }
-}
-
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/
 
 /**
@@ -54,24 +53,6 @@ function guard(req: IncomingMessage) {
   if (req.method !== 'GET' && !/^application\/json\b/.test(req.headers['content-type'] ?? '')) {
     throw new Refusal(415, 'Send JSON.')
   }
-}
-
-async function body<T>(req: IncomingMessage): Promise<T> {
-  let raw = ''
-  for await (const chunk of req) {
-    raw += chunk
-    if (raw.length > 64_000) throw new Refusal(413, 'Too much.')
-  }
-  try {
-    return JSON.parse(raw || '{}')
-  } catch {
-    throw new Refusal(400, 'That is not JSON.')
-  }
-}
-
-const send = (res: ServerResponse, status: number, data: unknown) => {
-  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-  res.end(JSON.stringify(data))
 }
 
 /**
@@ -162,6 +143,7 @@ async function routeMembers(
 
   if (!action && method === 'DELETE') {
     removeMember(member.id)
+    wake()
     return send(res, 200, { ok: true })
   }
 
@@ -213,6 +195,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const write = (event: HubEvent) => res.write(`data: ${JSON.stringify(event)}\n\n`)
     write({ type: 'machines', machines: allMachines() })
     write({ type: 'members', members: allMembers() })
+    write({ type: 'projects', projects: allProjects() })
+    write({ type: 'tasks', tasks: allTasks() })
+    write({ type: 'github', github: githubStatus() })
     const stop = subscribe(write)
     const beat = setInterval(() => res.write(': still here\n\n'), 20_000)
     req.on('close', () => {
@@ -223,6 +208,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
 
   if (resource === 'members') return routeMembers(req, res, method, id, action)
+  if (resource === 'projects') return routeProjects(req, res, method, id)
+  if (resource === 'tasks') return routeTasks(req, res, method, id, action)
+  if (resource === 'github') return routeGitHub(req, res, method)
   if (resource !== 'machines') throw new Refusal(404, 'Not found.')
 
   if (!id) {
@@ -322,4 +310,5 @@ server.listen(PORT, '127.0.0.1', () => {
   for (const member of allMembers()) {
     if (member.state === 'checking') void checkMember(member.id)
   }
+  resumeRuns()
 })

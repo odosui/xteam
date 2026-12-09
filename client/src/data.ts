@@ -1,41 +1,9 @@
-// The projects and tasks the interface shows, made up: nothing runs them yet,
-// so none is in progress and none belongs to anyone until you say so. The
-// team is real — it comes from the hub (see team.ts).
+// How tasks are named, ordered and described. The tasks themselves, like
+// everything else on the page, come from the hub (see api.ts).
+import type { Priority, Task, TaskStatus } from './api'
 
-export type Priority = 'high' | 'medium' | 'low'
-
-/**
- * Where a task stands. `needs` is waiting on the human. `suggested` is not a
- * task yet: an agent proposed it, and it joins the list only once accepted.
- */
-export type Status = 'needs' | 'working' | 'todo' | 'done' | 'suggested'
-
-export interface Project {
-  id: string
-  /** The prefix of its task numbers. */
-  key: string
-  name: string
-  description: string
-  path: string
-  branch: string
-}
-
-export interface Task {
-  /** The project's key and a number: `XT-12`. */
-  id: string
-  projectId: string
-  title: string
-  status: Status
-  /** Every task has one. Only a suggestion can still be waiting for it. */
-  priority: Priority | null
-  assigneeId: string | null
-  /** For a suggestion: the id of the teammate who proposed it. */
-  suggestedBy?: string
-  /** What is happening to it right now, or why it was suggested. */
-  note?: string
-  /** How long ago it last changed. */
-  updated: string
-}
+export type { Priority, Project, Task } from './api'
+export type Status = TaskStatus
 
 export const PRIORITY_LABEL: Record<Priority, string> = {
   high: 'High',
@@ -43,242 +11,46 @@ export const PRIORITY_LABEL: Record<Priority, string> = {
   low: 'Low',
 }
 
-/** What a task gets when nobody has said how much it matters. */
-export const DEFAULT_PRIORITY: Priority = 'medium'
-
 export const STATUS_LABEL: Record<Status, string> = {
   needs: 'Needs you',
   working: 'In progress',
   todo: 'To do',
   done: 'Done',
-  suggested: 'Suggested',
 }
 
-export const PROJECTS: Project[] = [
-  {
-    id: 'xteam',
-    key: 'XT',
-    name: 'xteam',
-    description: 'A control room for Claude agents running across machines.',
-    path: '~/projects/xteam',
-    branch: 'main',
-  },
-  {
-    id: 'frontpage',
-    key: 'FP',
-    name: 'frontpage',
-    description: 'An AI-powered news aggregator.',
-    path: '~/projects/frontpage',
-    branch: 'main',
-  },
-]
-
-export const TASKS: Task[] = [
-  {
-    id: 'XT-1',
-    projectId: 'xteam',
-    title: 'Agree on the architecture: hub, runners, sessions',
-    status: 'done',
-    priority: 'high',
-    assigneeId: null,
-    updated: '2d',
-  },
-  {
-    id: 'XT-2',
-    projectId: 'xteam',
-    title: 'Borrow the visual language from frontpage',
-    status: 'done',
-    priority: 'medium',
-    assigneeId: null,
-    updated: '1h',
-  },
-  {
-    id: 'XT-3',
-    projectId: 'xteam',
-    title: 'Task board: projects, tasks, priority and assignee',
-    status: 'todo',
-    priority: 'medium',
-    assigneeId: null,
-    updated: '12m',
-  },
-  {
-    id: 'XT-4',
-    projectId: 'xteam',
-    title: 'Scaffold the hub: API, WebSocket and SQLite',
-    status: 'todo',
-    priority: 'high',
-    assigneeId: null,
-    updated: '38m',
-  },
-  {
-    id: 'XT-5',
-    projectId: 'xteam',
-    title: 'Runner daemon that dials out to the hub',
-    status: 'todo',
-    priority: 'high',
-    assigneeId: null,
-    updated: '4m',
-  },
-  {
-    id: 'XT-6',
-    projectId: 'xteam',
-    title: 'One typed protocol shared by hub, runner and UI',
-    status: 'todo',
-    priority: 'medium',
-    assigneeId: null,
-    updated: '25m',
-  },
-  {
-    id: 'XT-7',
-    projectId: 'xteam',
-    title: 'Run an Agent SDK session inside a Docker container',
-    status: 'todo',
-    priority: 'high',
-    assigneeId: null,
-    updated: '1h',
-  },
-  {
-    id: 'XT-8',
-    projectId: 'xteam',
-    title: 'Stream transcript events with sequence numbers',
-    status: 'todo',
-    priority: 'high',
-    assigneeId: null,
-    updated: '3h',
-  },
-  {
-    id: 'XT-9',
-    projectId: 'xteam',
-    title: 'Approval round-trip: ask, inbox, allow or deny',
-    status: 'todo',
-    priority: 'medium',
-    assigneeId: null,
-    updated: '3h',
-  },
-  {
-    id: 'XT-10',
-    projectId: 'xteam',
-    title: '“Always allow” rules scoped to an agent, a project or a machine',
-    status: 'todo',
-    priority: 'medium',
-    assigneeId: null,
-    updated: '3h',
-  },
-  {
-    id: 'XT-11',
-    projectId: 'xteam',
-    title: 'Enrol a second machine with a one-time token',
-    status: 'todo',
-    priority: 'medium',
-    assigneeId: null,
-    updated: '2h',
-  },
-  {
-    id: 'XT-12',
-    projectId: 'xteam',
-    title: 'Podman support in the runner',
-    status: 'todo',
-    priority: 'low',
-    assigneeId: null,
-    updated: '2h',
-  },
-  {
-    id: 'XT-13',
-    projectId: 'xteam',
-    title: 'A git worktree per task, handed off as a pull request',
-    status: 'todo',
-    priority: 'low',
-    assigneeId: null,
-    updated: '3h',
-  },
-  {
-    id: 'XT-14',
-    projectId: 'xteam',
-    title: 'Budgets and timeouts per task',
-    status: 'todo',
-    priority: 'low',
-    assigneeId: null,
-    updated: '3h',
-  },
-  {
-    id: 'XT-15',
-    projectId: 'xteam',
-    title: 'Audit log: why was this allowed?',
-    status: 'todo',
-    priority: 'low',
-    assigneeId: null,
-    updated: '3h',
-  },
-  {
-    id: 'FP-1',
-    projectId: 'frontpage',
-    title: 'Fix the flaky notes end-to-end spec',
-    status: 'todo',
-    priority: 'high',
-    assigneeId: null,
-    updated: '40m',
-  },
-  {
-    id: 'FP-2',
-    projectId: 'frontpage',
-    title: 'Upgrade Vite and the Preact preset',
-    status: 'todo',
-    priority: 'medium',
-    assigneeId: null,
-    updated: '1d',
-  },
-  {
-    id: 'FP-3',
-    projectId: 'frontpage',
-    title: 'Trim the dependency tree of the server',
-    status: 'todo',
-    priority: 'low',
-    assigneeId: null,
-    updated: '1d',
-  },
-  {
-    id: 'FP-4',
-    projectId: 'frontpage',
-    title: 'Tidy the README',
-    status: 'done',
-    priority: 'low',
-    assigneeId: null,
-    updated: '2d',
-  },
-]
-
-const PRIORITY_RANK: Record<Priority, number> = {
-  high: 0,
-  medium: 1,
-  low: 2,
-}
-
-const rank = (task: Task) => (task.priority ? PRIORITY_RANK[task.priority] : 3)
+const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2 }
 
 // among tasks that matter equally, the one waiting on you comes first
-const STATUS_RANK: Record<Status, number> = {
-  needs: 0,
-  working: 1,
-  todo: 2,
-  done: 3,
-  suggested: 4,
-}
+const STATUS_RANK: Record<Status, number> = { needs: 0, working: 1, todo: 2, done: 3 }
 
-const taskNumber = (task: Task) => Number(task.id.split('-')[1])
+const taskNumber = (task: Task) => Number(task.id.split('-').pop())
 
 /** Most important first; among equals, what waits on you, then the oldest. */
 export function byPriority(a: Task, b: Task) {
   return (
-    rank(a) - rank(b) ||
+    PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
     STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
     taskNumber(a) - taskNumber(b)
   )
 }
 
-/** The id the next task of a project takes. */
-export function nextTaskId(project: Project, tasks: Task[]) {
-  const last = tasks
-    .filter((t) => t.projectId === project.id && t.status !== 'suggested')
-    .reduce((max, t) => Math.max(max, taskNumber(t)), 0)
-  return `${project.key}-${last + 1}`
+/** What a task is waiting for or doing, in a few words; nothing when it is simply waiting its turn. */
+export function standing(task: Task): string | null {
+  if (task.status === 'needs') {
+    return task.need === 'review'
+      ? 'Ready for review'
+      : task.need === 'question'
+        ? 'Has a question'
+        : 'Failed'
+  }
+  return task.note
+}
+
+/** How long ago, briefly: `now`, `5m`, `3h`, `2d`. */
+export function ago(iso: string, now = Date.now()) {
+  const minutes = Math.floor((now - Date.parse(iso)) / 60_000)
+  if (minutes < 1) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}h`
+  return `${Math.floor(minutes / (60 * 24))}d`
 }

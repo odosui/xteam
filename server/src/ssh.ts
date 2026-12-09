@@ -77,7 +77,9 @@ export function forgetHostKey(target: Target) {
 
 /** A token must never reach a log, a screen or a file of the hub's. */
 export const redact = (text: string) =>
-  text.replace(/sk-ant-[A-Za-z0-9_-]{6,}/g, 'sk-ant-…')
+  text
+    .replace(/sk-ant-[A-Za-z0-9_-]{6,}/g, 'sk-ant-…')
+    .replace(/\b(github_pat_|gh[pousr]_)[A-Za-z0-9_]{6,}/g, '$1…')
 
 export type Line = { stream: 'out' | 'err'; text: string }
 

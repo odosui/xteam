@@ -1,0 +1,317 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  GitMergeIcon,
+  GitPullRequestIcon,
+  LinkExternalIcon,
+} from '@primer/octicons-react'
+import { type LogEntry, hub } from './api'
+import { type Project, type Task, ago } from './data'
+import type { Teammate } from './team'
+import { Markdown } from './ui/Markdown'
+
+type Props = {
+  task: Task
+  project: Project
+  assignee: Teammate | null
+}
+
+/**
+ * A task, opened: what was asked, what the agent made of it, and what you
+ * can do about that. An agent can bring a task as far as "needs you"; from
+ * there it is your word that finishes it or sends it round again.
+ */
+export function TaskDetail({ task, project, assignee }: Props) {
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [comment, setComment] = useState('')
+  // the history is open while a run is on, to watch it, and shut otherwise,
+  // until you say which you want
+  const [wantLog, setShowLog] = useState<boolean | null>(null)
+  const showLog = wantLog ?? task.status === 'working'
+  const who = assignee?.name ?? 'The agent'
+
+  const run = (name: string, action: () => Promise<unknown>) => {
+    setError(null)
+    setBusy(name)
+    action()
+      .then(() => setComment(''))
+      .catch((failure: Error) => setError(failure.message))
+      .finally(() => setBusy(null))
+  }
+
+  const asked = task.status === 'needs'
+  const settled = task.status === 'done'
+  const openPulls = task.pulls.filter((p) => !p.merged).length
+
+  return (
+    <div className="task-detail">
+      <Description task={task} project={project} />
+
+      {task.status === 'working' && (
+        <div className="task-state">
+          <p className="task-state-line">
+            <b>{who}</b> is working on this
+            {task.startedAt &&
+              (ago(task.startedAt) === 'now'
+                ? ', just started'
+                : `, started ${ago(task.startedAt)} ago`)}
+            .
+          </p>
+          <div className="task-actions">
+            <button
+              type="button"
+              className="btn btn--secondary"
+              disabled={busy !== null}
+              onClick={() => run('stop', () => hub.stopTask(task.id))}
+            >
+              {busy === 'stop' ? 'Stopping…' : 'Stop'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {task.status === 'todo' && task.reply && (
+        <div className="task-state">
+          <p className="task-state-line">
+            {task.reply.to === 'failed' ? 'Waiting to be tried again' : 'Sent back'}
+            {assignee ? `: ${assignee.name} takes it up when free.` : ', but it is nobody’s. Assign it to go on.'}
+          </p>
+          {task.reply.comment && (
+            <blockquote className="task-quote">{task.reply.comment}</blockquote>
+          )}
+        </div>
+      )}
+
+      {(asked || settled) && (task.summary || task.error) && (
+        <div className={`task-result${asked ? ` is-${task.need}` : ''}`}>
+          <h3 className="task-result-head">
+            {settled
+              ? 'What was done'
+              : task.need === 'review'
+                ? `${who} says it is done`
+                : task.need === 'question'
+                  ? `${who} has a question`
+                  : 'The run did not finish'}
+          </h3>
+          {asked && task.need === 'failed' && task.error && (
+            <p className="task-problem">{task.error}</p>
+          )}
+          {task.summary && !(asked && task.need === 'failed') && (
+            <Markdown text={task.summary} />
+          )}
+        </div>
+      )}
+
+      {task.pulls.length > 0 && (
+        <ul className="task-pull-list">
+          {task.pulls.map((pull) => (
+            <li key={pull.repo}>
+              <a href={pull.url} target="_blank" rel="noreferrer">
+                {pull.merged ? (
+                  <GitMergeIcon size={14} className="is-merged" />
+                ) : (
+                  <GitPullRequestIcon size={14} className="is-open" />
+                )}
+                {pull.repo} #{pull.number}
+                <LinkExternalIcon size={12} />
+              </a>
+              {pull.merged && <span className="task-pull-state">merged</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {asked && task.need !== 'failed' && task.error && (
+        <p className="task-problem">{task.error}</p>
+      )}
+      {task.notice && <p className="task-notice">{task.notice}</p>}
+      {asked && task.unpushed.length > 0 && !task.error && (
+        <p className="task-notice">
+          Commits in {task.unpushed.join(', ')} are on the machine, not on
+          GitHub yet.
+        </p>
+      )}
+
+      {asked && (
+        <div className="task-reply">
+          <textarea
+            className="input"
+            value={comment}
+            rows={comment.split('\n').length > 2 ? 5 : 2}
+            placeholder={
+              task.need === 'question'
+                ? 'Your answer…'
+                : task.need === 'review'
+                  ? 'To send it back: what should change?'
+                  : 'Anything to add before it is tried again? (optional)'
+            }
+            aria-label="Your reply"
+            onInput={(event) => setComment(event.currentTarget.value)}
+          />
+          <div className="task-actions">
+            {task.need === 'review' && task.unpushed.length === 0 && (
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={busy !== null}
+                onClick={() => run('accept', () => hub.acceptTask(task.id))}
+              >
+                {busy === 'accept'
+                  ? 'Merging…'
+                  : openPulls > 0
+                    ? `Accept and merge${openPulls > 1 ? ` ${openPulls} pull requests` : ''}`
+                    : 'Accept'}
+              </button>
+            )}
+            {task.unpushed.length > 0 && (
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={busy !== null}
+                onClick={() => run('publish', () => hub.publishTask(task.id))}
+              >
+                {busy === 'publish' ? 'Pushing…' : 'Push to GitHub'}
+              </button>
+            )}
+            <button
+              type="button"
+              className={`btn ${task.need === 'review' ? 'btn--secondary' : 'btn--primary'}`}
+              disabled={
+                busy !== null ||
+                !task.assigneeId ||
+                (task.need !== 'failed' && !comment.trim())
+              }
+              title={task.assigneeId ? undefined : 'Assign it to somebody first'}
+              onClick={() =>
+                run('back', () => hub.sendBackTask(task.id, comment.trim()))
+              }
+            >
+              {task.need === 'question'
+                ? 'Send answer'
+                : task.need === 'review'
+                  ? 'Send back'
+                  : 'Try again'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && <p className="form-error">{error}</p>}
+
+      <div className="task-foot">
+        {task.runs > 0 && (
+          <button
+            type="button"
+            className="link"
+            aria-expanded={showLog}
+            onClick={() => setShowLog(!showLog)}
+          >
+            {showLog ? 'Hide history' : 'History'}
+          </button>
+        )}
+        {task.branch && <code className="task-branch">{task.branch}</code>}
+        <button
+          type="button"
+          className="link is-danger"
+          disabled={busy !== null}
+          onClick={() => {
+            const sure = window.confirm(
+              `Delete ${task.id}? Its workspace on the machine goes too. Nothing on GitHub is touched.`,
+            )
+            if (sure) run('delete', () => hub.removeTask(task.id))
+          }}
+        >
+          Delete task
+        </button>
+      </div>
+
+      {showLog && <History task={task} />}
+    </div>
+  )
+}
+
+/** What the task asks for. Yours to write until an agent is on it. */
+function Description({ task, project }: { task: Task; project: Project }) {
+  const [text, setText] = useState(task.description)
+  const [error, setError] = useState<string | null>(null)
+  // what the hub has, when that changes under us and we have not typed
+  const saved = useRef(task.description)
+  useEffect(() => {
+    if (text === saved.current) setText(task.description)
+    saved.current = task.description
+  }, [task.description])
+
+  if (task.status === 'working' || task.status === 'done') {
+    return task.description.trim() ? (
+      <p className="task-description is-fixed">{task.description}</p>
+    ) : null
+  }
+
+  return (
+    <>
+      <textarea
+        className="input task-description"
+        value={text}
+        rows={Math.min(12, Math.max(3, text.split('\n').length + 1))}
+        placeholder={
+          task.runs === 0
+            ? `What should be done, and how will you know it is right? The title alone is all the agent gets otherwise.${project.repos.length > 1 ? ' Say which repository, if it matters.' : ''}`
+            : 'The task, as the agent was given it.'
+        }
+        aria-label="Description"
+        onInput={(event) => setText(event.currentTarget.value)}
+        // what is in the box, not what was last drawn: leaving can come
+        // before the redraw that follows the last keystroke
+        onBlur={(event) => {
+          const written = event.currentTarget.value
+          if (written === task.description) return
+          setError(null)
+          hub
+            .updateTask(task.id, { description: written })
+            .catch((failure: Error) => setError(failure.message))
+        }}
+      />
+      {error && <p className="form-error">{error}</p>}
+    </>
+  )
+}
+
+/** Everything that happened to the task, oldest first, kept current while a run is on. */
+function History({ task }: { task: Task }) {
+  const [entries, setEntries] = useState<LogEntry[] | null>(null)
+  const end = useRef<HTMLDivElement | null>(null)
+
+  // each change to the task may have added lines
+  useEffect(() => {
+    let current = true
+    hub
+      .taskLog(task.id)
+      .then((log) => current && setEntries(log))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [task.id, task.updatedAt])
+
+  // a run in progress is read from the bottom
+  const count = entries?.length ?? 0
+  useEffect(() => {
+    if (task.status === 'working') {
+      end.current?.parentElement?.scrollTo({ top: end.current.offsetTop })
+    }
+  }, [count])
+
+  if (!entries) return null
+  return (
+    <div className="task-log">
+      {entries.length === 0 && <p className="task-log-line is-hub">Nothing yet.</p>}
+      {entries.map((entry, at) => (
+        <p key={at} className={`task-log-line is-${entry.kind}`}>
+          <time>{new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
+          <span>{entry.text}</span>
+        </p>
+      ))}
+      <div ref={end} />
+    </div>
+  )
+}

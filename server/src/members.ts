@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { wake } from './runs/wake.ts'
 import { askClaude } from './setup.ts'
 import { addMember, allMembers, findMachine, findMember, membersChanged } from './store.ts'
 import type { Member, ModelAlias, NewMember } from './types.ts'
@@ -65,4 +66,6 @@ export async function checkMember(id: string) {
   }
   member.checkedAt = new Date().toISOString()
   membersChanged()
+  // somebody who can work now may have work waiting
+  wake()
 }

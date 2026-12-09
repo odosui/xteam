@@ -6,10 +6,10 @@ import type { Machine, Step, StepId } from './types.ts'
 /** Bump to have every machine rebuild its agent image on the next setup. */
 const IMAGE_VERSION = '1'
 
-const remote = (name: string) =>
+export const remote = (name: string) =>
   readFileSync(new URL(`../remote/${name}.sh`, import.meta.url), 'utf8')
 
-const PRELUDE = `export XTEAM_IMAGE_VERSION=${IMAGE_VERSION}\n${remote('_prelude')}\n`
+export const PRELUDE = `export XTEAM_IMAGE_VERSION=${IMAGE_VERSION}\n${remote('_prelude')}\n`
 
 const SCRIPTS: Record<StepId, string> = {
   connect: remote('connect'),

@@ -96,8 +96,124 @@ export interface NewMachine {
   identityFile?: string | null
 }
 
+/** One of a project's repositories on GitHub. */
+export interface ProjectRepo {
+  /** `owner/name`. */
+  repo: string
+  /** The branch work starts from, and pull requests go to. */
+  base: string
+  /** The folder it is checked out in, beside the project's others. */
+  dir: string
+}
+
+export interface Project {
+  id: string
+  /** The prefix of its task numbers: `XT`. */
+  key: string
+  name: string
+  description: string
+  repos: ProjectRepo[]
+  /** The number the next task takes. */
+  nextNumber: number
+  addedAt: string
+}
+
+export interface NewProject {
+  name: string
+  key?: string
+  description?: string
+  /** Each `owner/name`, or a GitHub address; a base branch may follow a `#`. */
+  repos?: string[]
+}
+
+export type Priority = 'high' | 'medium' | 'low'
+
+/**
+ * Where a task stands. `needs` is waiting on you — see `need` for what it
+ * wants. `done` is yours alone to give: an agent can only ever get a task as
+ * far as `needs`.
+ */
+export type TaskStatus = 'todo' | 'working' | 'needs' | 'done'
+
+/** What a task that needs you needs: a look at its result, an answer, a decision about a failure. */
+export type Need = 'review' | 'question' | 'failed'
+
+export interface TaskPull {
+  repo: string
+  number: number
+  url: string
+  merged: boolean
+}
+
+export interface Task {
+  /** The project's key and a number: `XT-12`. */
+  id: string
+  /** Its name on the machine: folder, container. */
+  uid: string
+  projectId: string
+  title: string
+  description: string
+  status: TaskStatus
+  priority: Priority
+  assigneeId: string | null
+  need: Need | null
+  /** What is happening to it right now, in a line. */
+  note: string | null
+  /** What the agent said when it last finished: its summary, or its question. */
+  summary: string | null
+  /** Why the last run failed, or what went wrong after it. */
+  error: string | null
+  /** Something worth knowing that is not a failure. */
+  notice: string | null
+  /** What you said when you sent it back, waiting for the next run. */
+  reply: { to: Need; comment: string } | null
+  /** Claude's session, so the next run carries on in the same conversation. */
+  sessionId: string | null
+  /** The machine its workspace is on. */
+  machineId: string | null
+  /** The branch its work is on, in every repository. Set by the first run. */
+  branch: string | null
+  /** The commit each repository's branch was last pushed at, by folder. */
+  pushed: Record<string, string>
+  /** The commit each repository's branch stood at after the last run, by folder. */
+  heads: Record<string, string>
+  /** Folders with commits that are not on GitHub yet. */
+  unpushed: string[]
+  pulls: TaskPull[]
+  /** How many times an agent has run on it. */
+  runs: number
+  /** How much of the current run's transcript the hub has read. */
+  offset: number
+  startedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface NewTask {
+  projectId: string
+  title: string
+  description?: string
+  priority?: Priority
+  assigneeId?: string | null
+}
+
+/** A line of a task's history: what the agent said and did, and what you said. */
+export interface LogEntry {
+  at: string
+  kind: 'say' | 'do' | 'you' | 'hub'
+  text: string
+}
+
+export interface GitHubStatus {
+  connected: boolean
+  login: string | null
+}
+
 export type HubEvent =
   | { type: 'machines'; machines: Machine[] }
   | { type: 'machine'; machine: Machine }
   | { type: 'removed'; id: string }
   | { type: 'members'; members: Member[] }
+  | { type: 'projects'; projects: Project[] }
+  | { type: 'tasks'; tasks: Task[] }
+  | { type: 'github'; github: GitHubStatus }
