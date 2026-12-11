@@ -13,10 +13,11 @@
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-amd64%20%7C%20arm64-blue">
 </p>
 
-A hub for a team of Claude agents. You give tasks to named teammates; each
-teammate is a Claude model on a machine you own; the work happens in
-containers on that machine, in the background, and comes back to you for
-review.
+You are not a developer anymore. You are a project manager, a team lead and a product owner. You're going to need a team...
+
+Xteam is a tool that manages multiple Claude agents as team members. Assign tasks, set priorities, and guide your team to success.
+
+## Getting started
 
 ```sh
 npm run install-all
