@@ -1,8 +1,17 @@
-# xteam
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <img src="docs/logo.png" alt="xteam" width="200">
+  </picture>
+</p>
 
-[![Image](https://img.shields.io/github/actions/workflow/status/odosui/xteam/image.yml?label=image&logo=githubactions&logoColor=white)](https://github.com/odosui/xteam/actions/workflows/image.yml)
-[![Docker Hub](https://img.shields.io/docker/v/hiquest/xteam?sort=semver&label=docker&logo=docker&logoColor=white)](https://hub.docker.com/r/hiquest/xteam)
-[![Image size](https://img.shields.io/docker/image-size/hiquest/xteam?sort=semver&label=size)](https://hub.docker.com/r/hiquest/xteam/tags)
+<p align="center">
+  <a href="https://github.com/odosui/xteam/actions/workflows/image.yml"><img alt="Image" src="https://img.shields.io/github/actions/workflow/status/odosui/xteam/image.yml?label=image&logo=githubactions&logoColor=white"></a>
+  <a href="https://hub.docker.com/r/hiquest/xteam"><img alt="Docker Hub" src="https://img.shields.io/docker/v/hiquest/xteam?sort=semver&label=docker&logo=docker&logoColor=white"></a>
+  <a href="https://hub.docker.com/r/hiquest/xteam/tags"><img alt="Image size" src="https://img.shields.io/docker/image-size/hiquest/xteam?sort=semver&label=size"></a>
+  <a href="https://hub.docker.com/r/hiquest/xteam"><img alt="Pulls" src="https://img.shields.io/docker/pulls/hiquest/xteam"></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-amd64%20%7C%20arm64-blue">
+</p>
 
 A hub for a team of Claude agents. You give tasks to named teammates; each
 teammate is a Claude model on a machine you own; the work happens in
