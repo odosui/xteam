@@ -7,6 +7,11 @@
 $SUDO docker rm -f "$name" >/dev/null 2>&1 || true
 $SUDO rm -f "$task/out/exit" "$task/out/stream.jsonl" "$task/out/stderr.log"
 
+# written here rather than in task-prepare: what it says depends on what
+# preparing found
+printf '%s' "$XTEAM_PROMPT_B64" | base64 -d | $SUDO tee "$task/out/prompt.txt" >/dev/null
+$SUDO chown 1000:1000 "$task/out/prompt.txt"
+
 $SUDO docker run -d --name "$name" --label xteam.role=task \
   --env-file /etc/xteam/claude.env \
   -e GIT_AUTHOR_NAME="$XTEAM_AUTHOR" -e GIT_COMMITTER_NAME="$XTEAM_AUTHOR" \

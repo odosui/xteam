@@ -5,7 +5,7 @@ import { cleanUp, stop } from './decisions.ts'
 import { follow } from './follow.ts'
 import { log } from './log.ts'
 import { inTurn, onMachine } from './machine.ts'
-import { firstPrompt, nextPrompt } from './prompts.ts'
+import { type BaseMove, firstPrompt, nextPrompt } from './prompts.ts'
 import { RUN_SECONDS, WAKE_MS, fail, now, touch } from './state.ts'
 import { wake, whenWoken } from './wake.ts'
 
@@ -67,7 +67,6 @@ async function start(task: Task, member: Member, machine: Machine) {
     const resume = moved ? null : task.sessionId
     task.branch ??= `xteam/${[task.id.toLowerCase(), slug(task.title)].filter(Boolean).join('-')}`
 
-    const prompt = resume ? nextPrompt(task) : firstPrompt(task, project, member)
     touch(task, {
       status: 'working',
       need: null,
@@ -84,7 +83,6 @@ async function start(task: Task, member: Member, machine: Machine) {
     const prepared = await inTurn(machine, () =>
       onMachine(machine, task, 'task-prepare', {
         token: true,
-        vars: { XTEAM_PROMPT_B64: Buffer.from(prompt).toString('base64') },
         timeoutMs: 20 * 60_000,
       }),
     )
@@ -103,8 +101,24 @@ async function start(task: Task, member: Member, machine: Machine) {
     }
     if (prepared.code !== 0) return fail(task, prepared.error)
 
+    // the base branches that moved on since this workspace last saw them
+    const moves: BaseMove[] = []
+    for (const line of prepared.out) {
+      const base = /^::base (\S+) (\d+)$/.exec(line)
+      const stale = /^::stale (\S+)$/.exec(line)
+      const repo = project.repos.find((r) => r.dir === (base ?? stale)?.[1])
+      if (!repo) continue
+      if (base) moves.push({ ...repo, commits: Number(base[2]) })
+      else log(task, 'hub', `${repo.base} of ${repo.repo} has moved on, but could not be brought into the workspace.`)
+    }
+    for (const move of moves) {
+      log(task, 'hub', `${move.base} of ${move.repo} has ${move.commits === 1 ? '1 new commit' : `${move.commits} new commits`}; asked to merge them in.`)
+    }
+    const prompt = resume ? nextPrompt(task, moves) : firstPrompt(task, project, member, moves)
+
     const started = await onMachine(machine, task, 'task-start', {
       vars: {
+        XTEAM_PROMPT_B64: Buffer.from(prompt).toString('base64'),
         XTEAM_AUTHOR: `${member.name} (xteam)`,
         XTEAM_EMAIL: `${slug(member.name) || 'agent'}@xteam.invalid`,
         XTEAM_MODEL: member.model,
