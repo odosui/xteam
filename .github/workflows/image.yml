@@ -1,6 +1,10 @@
-# Build the hub's image on every push to main, and publish it on Docker Hub
-# as hiquest/xteam:latest (and :sha-<commit>, to go back to), for amd64 and
-# arm64.
+# Build the hub's image when a version is tagged, and publish it on Docker
+# Hub for amd64 and arm64:
+#
+#   git tag v0.1.0 && git push origin v0.1.0
+#
+# gives hiquest/xteam:0.1.0, :0.1 and :latest. A pre-release (v0.2.0-rc.1)
+# gets its own tag only, and leaves :latest where it was.
 #
 # Needs, in the repository's settings (Secrets and variables → Actions):
 #   secret  DOCKERHUB_TOKEN   a Docker Hub access token for hiquest that may write
@@ -8,8 +12,7 @@ name: Image
 
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
+    tags: ["v*.*.*"]
 
 concurrency:
   group: image-${{ github.ref }}
@@ -37,9 +40,11 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: docker.io/hiquest/xteam
+          # :latest comes with every version that is not a pre-release
+          flavor: latest=auto
           tags: |
-            type=raw,value=latest
-            type=sha,format=short
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
 
       - uses: docker/build-push-action@v6
         with:

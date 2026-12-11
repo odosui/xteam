@@ -172,8 +172,9 @@ Environment variables for the hub: `XTEAM_HOME` (state folder, default
 
 ## Deploying
 
-Every push to `main` builds the hub's image, UI included, for amd64 and
-arm64, and publishes it on Docker Hub as `hiquest/xteam:latest`
+Each version tag (`git tag v0.1.0 && git push origin v0.1.0`) builds the
+hub's image, UI included, for amd64 and arm64, and publishes it on Docker
+Hub as `hiquest/xteam:0.1.0`, `:0.1` and `:latest`
 (`.github/workflows/image.yml`). On the server, `docker-compose.yml` runs it
 on `127.0.0.1:4317`:
 
