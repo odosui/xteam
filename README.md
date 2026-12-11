@@ -194,10 +194,16 @@ on `127.0.0.1:4317`:
 
 ```sh
 cp .env.example .env            # domain, account, password
-mkdir -p ssh && cp ~/.ssh/<key> ssh/
+mkdir -p ssh && ssh-keygen -t ed25519 -N '' -C xteam-hub -f ssh/id_ed25519
+cat ssh/id_ed25519.pub          # the hub's public key: see below
 sudo chown -R 1000:1000 ssh && chmod 700 ssh && chmod 600 ssh/*
 docker compose pull && docker compose up -d
 ```
+
+The hub has an SSH key of its own, made just for it, so it never uses yours
+and its access can be taken away on its own. Every machine it is to reach
+needs that public key in its `authorized_keys`, for instance with
+`ssh-copy-id -i ssh/id_ed25519.pub root@<machine>`.
 
 nginx does HTTPS in front of it. It must pass the Host header through, and
 must not buffer the live updates stream:
@@ -227,9 +233,10 @@ Without Docker: `npm run install-all && npm run build`, then
 - With `XTEAM_ORIGIN` set, or `XTEAM_LISTEN` set to anything but localhost,
   the hub will not start without an account. Locally with no account it
   stays open to this computer, as before.
-- SSH keys in `ssh/` become the hub's `~/.ssh`, read-only: `id_ed25519`
-  is used as is; any other key is given as `/home/node/.ssh/<name>` when
-  adding a machine. To run agents on the server itself, add it as
-  `host.docker.internal`.
+- `ssh/` becomes the hub's `~/.ssh`, read-only, so `ssh/id_ed25519` is the
+  key it signs in with: leave the key file empty when adding a machine. It
+  must belong to uid 1000, the hub's user in the container, or ssh refuses
+  it. To run agents on the server itself, put the public key in the
+  server's `authorized_keys` and add it as `host.docker.internal`.
 - The `xteam-data` volume (`~/.xteam` without Docker) is everything the
   hub knows: back it up.

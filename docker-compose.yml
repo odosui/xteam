@@ -3,8 +3,12 @@
 # to put HTTPS in front of. See README, "Deploying".
 #
 #   cp .env.example .env      then fill it in
-#   mkdir -p ssh && cp ~/.ssh/<key> ssh/ && sudo chown -R 1000:1000 ssh && chmod 700 ssh && chmod 600 ssh/*
+#   mkdir -p ssh && ssh-keygen -t ed25519 -N '' -C xteam-hub -f ssh/id_ed25519
+#   sudo chown -R 1000:1000 ssh && chmod 700 ssh && chmod 600 ssh/*
 #   docker compose pull && docker compose up -d
+#
+# ssh/id_ed25519 is the hub's own key: put ssh/id_ed25519.pub in the
+# authorized_keys of every machine it is to reach.
 
 services:
   hub:
@@ -20,7 +24,7 @@ services:
     volumes:
       # everything the hub knows: back this up
       - xteam-data:/data
-      # the keys (and, if you like, a config) for reaching your machines
+      # the hub's own SSH key (and, if you like, a config): its ~/.ssh
       - ${XTEAM_SSH_DIR:-./ssh}:/home/node/.ssh:ro
     extra_hosts:
       # so this server can be one of the machines: add it as host.docker.internal
