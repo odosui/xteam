@@ -172,15 +172,34 @@ Environment variables for the hub: `XTEAM_HOME` (state folder, default
 
 ## Deploying
 
-On a server, build the UI once and let the hub serve it, behind a proxy that
-does HTTPS (Caddy: `xteam.example.com { reverse_proxy 127.0.0.1:4317 }`):
+Every push to `main` builds the hub's image, UI included, and publishes it
+privately as `ghcr.io/odosui/xteam:latest` (`.github/workflows/image.yml`).
+On the server, `docker-compose.yml` runs it on `127.0.0.1:4317`:
 
 ```sh
-npm run install-all && npm run build
-XTEAM_ORIGIN=https://xteam.example.com \
-XTEAM_USER=me XTEAM_PASSWORD='a long password' \
-  npm start --prefix server
+docker login ghcr.io            # once: a GitHub token with read:packages
+cp .env.example .env            # domain, account, password
+mkdir -p ssh && cp ~/.ssh/<key> ssh/
+sudo chown -R 1000:1000 ssh && chmod 700 ssh && chmod 600 ssh/*
+docker compose pull && docker compose up -d
 ```
+
+nginx does HTTPS in front of it. It must pass the Host header through, and
+must not buffer the live updates stream:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:4317;
+    proxy_set_header Host $host;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_buffering off;          # /api/events is server-sent events
+    proxy_read_timeout 1h;
+}
+```
+
+Without Docker: `npm run install-all && npm run build`, then
+`npm start --prefix server` with the same variables, plus `XTEAM_ORIGIN`.
 
 - `XTEAM_ORIGIN` is the address the browser uses. Requests for any other
   host or from any other origin are refused.
@@ -193,5 +212,9 @@ XTEAM_USER=me XTEAM_PASSWORD='a long password' \
 - With `XTEAM_ORIGIN` set, or `XTEAM_LISTEN` set to anything but localhost,
   the hub will not start without an account. Locally with no account it
   stays open to this computer, as before.
-- The hub's user needs the SSH keys for your machines, and `~/.xteam` is
-  everything it knows: back it up.
+- SSH keys in `ssh/` become the hub's `~/.ssh`, read-only: `id_ed25519`
+  is used as is; any other key is given as `/home/node/.ssh/<name>` when
+  adding a machine. To run agents on the server itself, add it as
+  `host.docker.internal`.
+- The `xteam-data` volume (`~/.xteam` without Docker) is everything the
+  hub knows: back it up.

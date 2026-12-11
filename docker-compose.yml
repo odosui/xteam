@@ -1,0 +1,35 @@
+# The hub, from the image GitHub Actions publishes (.github/workflows/image.yml),
+# on 127.0.0.1:4317 for nginx to put HTTPS in front of. See README, "Deploying".
+#
+#   docker login ghcr.io      once: a token with read:packages as the password
+#   cp .env.example .env      then fill it in
+#   mkdir -p ssh && cp ~/.ssh/<key> ssh/ && sudo chown -R 1000:1000 ssh && chmod 700 ssh && chmod 600 ssh/*
+#   docker compose pull && docker compose up -d
+
+services:
+  hub:
+    image: ghcr.io/odosui/xteam:latest
+    restart: unless-stopped
+    environment:
+      XTEAM_ORIGIN: https://${XTEAM_DOMAIN:?set XTEAM_DOMAIN in .env}
+      XTEAM_USER: ${XTEAM_USER:?set XTEAM_USER in .env}
+      XTEAM_PASSWORD: ${XTEAM_PASSWORD:?set XTEAM_PASSWORD in .env}
+    ports:
+      # only nginx on this server reaches it
+      - "127.0.0.1:4317:4317"
+    volumes:
+      # everything the hub knows: back this up
+      - xteam-data:/data
+      # the keys (and, if you like, a config) for reaching your machines
+      - ${XTEAM_SSH_DIR:-./ssh}:/home/node/.ssh:ro
+    extra_hosts:
+      # so this server can be one of the machines: add it as host.docker.internal
+      - host.docker.internal:host-gateway
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4317/api/session').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+
+volumes:
+  xteam-data:
