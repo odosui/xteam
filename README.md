@@ -98,7 +98,7 @@ sequenceDiagram
     Hub->>M: poll the run's output
     M-->>Hub: what the agent said and did
   end
-  A-->>M: exits; last message starts STATUS: done / question
+  A-->>M: exits, last message starts STATUS: done / question
   Hub->>M: collect: which repos have new commits
   M->>M: bundle the commits, load them into the clean copy
   M->>GH: push the task branch (hub's token, never forced)
