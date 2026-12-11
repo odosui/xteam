@@ -1,5 +1,11 @@
 # xteam
 
+[![Image](https://img.shields.io/github/actions/workflow/status/odosui/xteam/image.yml?label=image&logo=githubactions&logoColor=white)](https://github.com/odosui/xteam/actions/workflows/image.yml)
+[![Docker Hub](https://img.shields.io/docker/v/hiquest/xteam?sort=semver&label=docker&logo=docker&logoColor=white)](https://hub.docker.com/r/hiquest/xteam)
+[![Image size](https://img.shields.io/docker/image-size/hiquest/xteam?sort=semver&label=size)](https://hub.docker.com/r/hiquest/xteam/tags)
+[![Pulls](https://img.shields.io/docker/pulls/hiquest/xteam)](https://hub.docker.com/r/hiquest/xteam)
+![Platforms](https://img.shields.io/badge/platforms-amd64%20%7C%20arm64-blue)
+
 A hub for a team of Claude agents. You give tasks to named teammates; each
 teammate is a Claude model on a machine you own; the work happens in
 containers on that machine, in the background, and comes back to you for
