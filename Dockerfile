@@ -6,8 +6,9 @@
 # State lives in /data (mount a volume there). SSH keys for the machines go
 # in /home/node/.ssh, mounted read-only. See docker-compose.yml.
 
-# --- the UI, built
-FROM node:26-bookworm-slim AS ui
+# --- the UI, built: plain JavaScript and CSS, the same for every platform,
+# so it is built on the builder's own, never under emulation
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim AS ui
 WORKDIR /app
 COPY client/package.json client/package-lock.json client/
 RUN npm ci --prefix client --no-audit --no-fund

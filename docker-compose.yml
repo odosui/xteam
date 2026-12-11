@@ -1,14 +1,14 @@
-# The hub, from the image GitHub Actions publishes (.github/workflows/image.yml),
-# on 127.0.0.1:4317 for nginx to put HTTPS in front of. See README, "Deploying".
+# The hub, from the image GitHub Actions publishes on Docker Hub
+# (.github/workflows/image.yml), on 127.0.0.1:4317 for a proxy such as nginx
+# to put HTTPS in front of. See README, "Deploying".
 #
-#   docker login ghcr.io      once: a token with read:packages as the password
 #   cp .env.example .env      then fill it in
 #   mkdir -p ssh && cp ~/.ssh/<key> ssh/ && sudo chown -R 1000:1000 ssh && chmod 700 ssh && chmod 600 ssh/*
 #   docker compose pull && docker compose up -d
 
 services:
   hub:
-    image: ghcr.io/odosui/xteam:latest
+    image: hiquest/xteam:latest
     restart: unless-stopped
     environment:
       XTEAM_ORIGIN: https://${XTEAM_DOMAIN:?set XTEAM_DOMAIN in .env}

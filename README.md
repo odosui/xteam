@@ -172,12 +172,12 @@ Environment variables for the hub: `XTEAM_HOME` (state folder, default
 
 ## Deploying
 
-Every push to `main` builds the hub's image, UI included, and publishes it
-privately as `ghcr.io/odosui/xteam:latest` (`.github/workflows/image.yml`).
-On the server, `docker-compose.yml` runs it on `127.0.0.1:4317`:
+Every push to `main` builds the hub's image, UI included, for amd64 and
+arm64, and publishes it on Docker Hub as `hiquest/xteam:latest`
+(`.github/workflows/image.yml`). On the server, `docker-compose.yml` runs it
+on `127.0.0.1:4317`:
 
 ```sh
-docker login ghcr.io            # once: a GitHub token with read:packages
 cp .env.example .env            # domain, account, password
 mkdir -p ssh && cp ~/.ssh/<key> ssh/
 sudo chown -R 1000:1000 ssh && chmod 700 ssh && chmod 600 ssh/*
