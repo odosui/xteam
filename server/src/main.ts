@@ -5,7 +5,9 @@ import {
   type ServerResponse,
   createServer,
 } from "node:http";
+import { accountsExist, ensureUser, routeSession, signedIn } from "./auth.ts";
 import { Refusal, body, send } from "./utils/http.ts";
+import { hasClient, serveClient } from "./utils/static.ts";
 import { cancelLogin, startLogin, submitCode } from "./login.ts";
 import { githubStatus } from "./services/github.ts";
 import { MODELS, checkMember, createMember } from "./members.ts";
@@ -38,21 +40,46 @@ import type {
 } from "./types.ts";
 
 const PORT = Number(process.env.XTEAM_PORT ?? 4317);
+/** The address to listen on. Behind a proxy on the same server, leave it. */
+const LISTEN = process.env.XTEAM_LISTEN ?? "127.0.0.1";
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 /**
- * Only this computer's own pages may talk to the hub. A page on some other
- * site can make a browser send requests to localhost; these two checks are
- * what stop it: the address the request was meant for, and where it came
- * from.
+ * Where the hub is reached from when it is not this computer: its address
+ * as the browser sees it, `https://xteam.example.com`. Setting it is what
+ * deploying means, and a deployed hub will not start without an account.
+ */
+const ORIGIN = (() => {
+  const raw = process.env.XTEAM_ORIGIN?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw 0;
+    return url;
+  } catch {
+    console.error(`XTEAM_ORIGIN is not an address: ${raw}`);
+    process.exit(1);
+  }
+})();
+
+/**
+ * Only the hub's own pages may talk to it: this computer's, or those at
+ * XTEAM_ORIGIN. A page on some other site can make a browser send requests
+ * here; these two checks are what stop it: the address the request was
+ * meant for, and where it came from.
  */
 function guard(req: IncomingMessage) {
-  if (!LOCAL.test(req.headers.host ?? ""))
+  const host = req.headers.host ?? "";
+  if (!LOCAL.test(host) && host !== ORIGIN?.host)
     throw new Refusal(403, "Not for this host.");
 
   const origin = req.headers.origin;
 
-  if (origin && !LOCAL.test(origin.replace(/^https?:\/\//, ""))) {
+  if (
+    origin &&
+    !LOCAL.test(origin.replace(/^https?:\/\//, "")) &&
+    origin !== ORIGIN?.origin
+  ) {
     throw new Refusal(403, "Not from this origin.");
   }
 
@@ -218,7 +245,15 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://localhost");
   const [, api, resource, id, action, sub] = url.pathname.split("/");
   const method = req.method ?? "GET";
-  if (api !== "api") throw new Refusal(404, "Not found.");
+  if (api !== "api") {
+    if (method === "GET" && hasClient()) return serveClient(url.pathname, res);
+    throw new Refusal(404, "Not found.");
+  }
+
+  // signing in is the one thing that needs no account
+  if (resource === "session" && !id) return routeSession(req, res, method);
+  if (accountsExist() && !signedIn(req))
+    throw new Refusal(401, "Sign in first.");
 
   // everything, as it changes
   if (resource === "events" && method === "GET") {
@@ -342,9 +377,37 @@ const server = createServer((req, res) => {
   });
 });
 
-server.listen(PORT, "127.0.0.1", () => {
+// The account to sign in with, given at deploy. While these are set, that
+// account exists and has that password; a new password signs out the old.
+const name = process.env.XTEAM_USER?.trim();
+const password = process.env.XTEAM_PASSWORD;
+if (name || password) {
+  try {
+    if (!name || !password)
+      throw new Error("Set XTEAM_USER and XTEAM_PASSWORD together.");
+    const done = ensureUser(name, password);
+    if (done !== "unchanged")
+      console.log(`Account ${name}: ${done === "added" ? "made" : "new password"}.`);
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exit(1);
+  }
+}
+
+// a hub anyone can reach must ask who they are
+const reachable = ORIGIN !== null || !LOCAL.test(LISTEN);
+if (reachable && !accountsExist()) {
+  console.error(
+    "This hub can be reached from elsewhere, and nobody has an account to sign in with. " +
+      "Set XTEAM_USER and XTEAM_PASSWORD.",
+  );
+  process.exit(1);
+}
+
+server.listen(PORT, LISTEN, () => {
   console.log(
-    `xteam hub on http://127.0.0.1:${PORT}, keeping its state in ${HOME}`,
+    `xteam hub on http://${LISTEN}:${PORT}${ORIGIN ? `, reached at ${ORIGIN.origin}` : ""}, ` +
+      `keeping its state in ${HOME}${accountsExist() ? "" : ", open to this computer without signing in"}`,
   );
   // what was up when the hub last ran may not be now
   for (const machine of allMachines()) {

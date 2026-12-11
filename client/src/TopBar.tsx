@@ -1,4 +1,10 @@
-import { ChevronDownIcon, MoonIcon, PlusIcon, SunIcon } from '@primer/octicons-react'
+import {
+  ChevronDownIcon,
+  MoonIcon,
+  PlusIcon,
+  SignOutIcon,
+  SunIcon,
+} from '@primer/octicons-react'
 import type { Project, Task } from './data'
 import type { Theme } from './useTheme'
 import { Dropdown, MenuAction, MenuItem } from './ui/Dropdown'
@@ -15,6 +21,9 @@ type Props = {
   machinesNeedYou: boolean
   theme: Theme
   onToggleTheme: () => void
+  /** Who is signed in; null when the hub asks nobody to. */
+  user: string | null
+  onSignOut: () => Promise<void>
 }
 
 export function TopBar({
@@ -27,6 +36,8 @@ export function TopBar({
   machinesNeedYou,
   theme,
   onToggleTheme,
+  user,
+  onSignOut,
 }: Props) {
   const openIn = (project: Project) =>
     tasks.filter((t) => t.projectId === project.id && t.status !== 'done').length
@@ -105,6 +116,17 @@ export function TopBar({
         >
           {theme === 'light' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
         </button>
+        {user && (
+          <button
+            type="button"
+            className="topbar-item"
+            onClick={() => void onSignOut()}
+            title={`Signed in as ${user}. Sign out`}
+            aria-label="Sign out"
+          >
+            <SignOutIcon size={16} />
+          </button>
+        )}
       </div>
     </header>
   )

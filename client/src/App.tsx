@@ -1,18 +1,51 @@
 import { useEffect, useMemo, useState } from 'react'
-import { hub, useHub, useRoute } from './api'
+import { hub, useHub, useRoute, useSession } from './api'
 import { Machines } from './Machines'
 import { ProjectForm } from './ProjectForm'
 import { ProjectHead } from './ProjectHead'
+import { SignIn } from './SignIn'
 import { TaskList } from './TaskList'
 import { teammates } from './team'
 import { TeamPanel } from './TeamPanel'
 import { TopBar } from './TopBar'
-import { useTheme } from './useTheme'
+import { type Theme, useTheme } from './useTheme'
 
 const REMEMBERED = 'xteam.project'
 
+const NOT_RUNNING = (
+  <main className="page page--solo">
+    <p className="page-note">
+      The hub is not running, so there is nothing to show. Start it with{' '}
+      <code>npm run dev</code> in the project folder.
+    </p>
+  </main>
+)
+
 export default function App() {
   const { theme, toggleTheme } = useTheme()
+  const { session, offline, needed, signIn, signOut } = useSession()
+
+  if (!session) return offline ? NOT_RUNNING : null
+  if (needed) return <SignIn onSignIn={signIn} />
+  return (
+    <Workspace
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      user={session.user}
+      onSignOut={signOut}
+    />
+  )
+}
+
+type WorkspaceProps = {
+  theme: Theme
+  onToggleTheme: () => void
+  /** Null when the hub asks nobody to sign in. */
+  user: string | null
+  onSignOut: () => Promise<void>
+}
+
+function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
   const route = useRoute()
   const { machines, members: hubMembers, projects, tasks, github, online } = useHub()
   const members = useMemo(
@@ -61,17 +94,14 @@ export default function App() {
           (m) => m.state !== 'ready' && m.state !== 'setting-up',
         )}
         theme={theme}
-        onToggleTheme={toggleTheme}
+        onToggleTheme={onToggleTheme}
+        user={user}
+        onSignOut={onSignOut}
       />
       {route === 'machines' ? (
         <Machines machines={machines} members={members} online={online} />
       ) : online === false ? (
-        <main className="page page--solo">
-          <p className="page-note">
-            The hub is not running, so there is nothing to show. Start it with{' '}
-            <code>npm run dev</code> in the project folder.
-          </p>
-        </main>
+        NOT_RUNNING
       ) : online === null ? null : !project || form === 'new' ? (
         // nothing yet, or something new: the form has the page to itself
         <main className="page page--solo">

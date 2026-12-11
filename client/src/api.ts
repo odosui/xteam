@@ -47,8 +47,69 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     throw new Error('The hub is not answering.')
   }
   const data = await response.json().catch(() => ({}))
+  if (response.status === 401 && path !== '/session') signedOut()
   if (!response.ok) throw new Error(data.error ?? 'The hub is not answering.')
   return data
+}
+
+// WHO IS SIGNED IN
+//
+// The hub asks for an account once it has one. A session that ends while
+// the page is open — it ran out, or the password changed — turns the page
+// back to signing in, wherever it is noticed.
+
+type Session = { user: string | null; required: boolean }
+
+const SIGNED_OUT = 'xteam:signed-out'
+const signedOut = () => window.dispatchEvent(new Event(SIGNED_OUT))
+
+/** Ask the hub who this is; say so if the answer is nobody, and somebody is needed. */
+async function checkSession() {
+  const session = await call<Session>('GET', '/session')
+  if (session.required && !session.user) signedOut()
+  return session
+}
+
+/**
+ * The session, once the hub has said: null until then. `needed` is whether
+ * the page has to sign in before it can show anything.
+ */
+export function useSession() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [offline, setOffline] = useState(false)
+
+  useEffect(() => {
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const ask = () =>
+      checkSession().then(
+        (answer) => {
+          setOffline(false)
+          setSession(answer)
+        },
+        () => {
+          setOffline(true)
+          retry = setTimeout(ask, 2000)
+        },
+      )
+    void ask()
+    const onSignedOut = () => setSession((s) => ({ required: true, ...s, user: null }))
+    window.addEventListener(SIGNED_OUT, onSignedOut)
+    return () => {
+      clearTimeout(retry)
+      window.removeEventListener(SIGNED_OUT, onSignedOut)
+    }
+  }, [])
+
+  return {
+    session,
+    offline,
+    needed: !!session && session.required && !session.user,
+    signIn: async (name: string, password: string) =>
+      setSession(await call<Session>('POST', '/session', { name, password })),
+    signOut: async () => {
+      setSession(await call<Session>('DELETE', '/session'))
+    },
+  }
 }
 
 export const hub = {
@@ -135,6 +196,8 @@ export function useHub() {
       source.onerror = () => {
         source?.close()
         setOnline(false)
+        // a stream does not say why it failed: a session that ended is one reason
+        checkSession().catch(() => {})
         if (!stopped) retry = setTimeout(connect, 2000)
       }
     }

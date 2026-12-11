@@ -157,7 +157,7 @@ function save() {
 }
 
 // PROJECTS AND TASKS
-function read<T>(file: string): T[] {
+export function read<T>(file: string): T[] {
   try {
     return JSON.parse(readFileSync(file, "utf8")) as T[];
   } catch {
@@ -165,7 +165,7 @@ function read<T>(file: string): T[] {
   }
 }
 
-function write(file: string, data: unknown) {
+export function write(file: string, data: unknown) {
   const tmp = `${file}.tmp`;
   writeFileSync(tmp, JSON.stringify(data, null, 2), { mode: 0o600 });
   renameSync(tmp, file);

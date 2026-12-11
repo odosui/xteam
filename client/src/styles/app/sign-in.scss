@@ -1,0 +1,31 @@
+@use '../vars' as *;
+
+// SIGNING IN
+//
+// The name, and two fields, alone in the middle of the window.
+.sign-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $unit4;
+  min-height: 100vh;
+  padding: $unit4 var(--gutter, #{$unit3});
+  animation: panel-in var(--motion-slow) var(--motion-ease);
+
+  .brand {
+    font-size: $text4;
+  }
+}
+
+.sign-in-fields {
+  display: flex;
+  flex-direction: column;
+  gap: $unit3;
+  width: 100%;
+  max-width: 320px;
+
+  .btn {
+    margin-top: $unit1;
+  }
+}

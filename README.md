@@ -42,8 +42,8 @@ flowchart LR
 - **UI** (`client/`): shows what the hub knows and sends it your decisions.
   It holds no state of its own beyond which project is open.
 - **Hub** (`server/`): the only thing that acts. It keeps all state as JSON
-  files in `~/.xteam`, listens on localhost only, and reaches machines with
-  the system `ssh`. Local and remote machines are the same to it.
+  files in `~/.xteam`, listens on localhost (behind a proxy when deployed),
+  and reaches machines with the system `ssh`. Local and remote machines are the same to it.
 - **Machine**: anything with SSH and root. The hub installs Docker, builds
   the agent image, and stores the Claude sign-in there. Nothing of xteam
   runs on it permanently except one idle runner container; there is no
@@ -169,3 +169,29 @@ session.
 Environment variables for the hub: `XTEAM_HOME` (state folder, default
 `~/.xteam`), `XTEAM_PORT` (4317), `XTEAM_WAKE_SECONDS` (retry timer, 60),
 `XTEAM_RUN_MINUTES` (time limit for one run, 60).
+
+## Deploying
+
+On a server, build the UI once and let the hub serve it, behind a proxy that
+does HTTPS (Caddy: `xteam.example.com { reverse_proxy 127.0.0.1:4317 }`):
+
+```sh
+npm run install-all && npm run build
+XTEAM_ORIGIN=https://xteam.example.com \
+XTEAM_USER=me XTEAM_PASSWORD='a long password' \
+  npm start --prefix server
+```
+
+- `XTEAM_ORIGIN` is the address the browser uses. Requests for any other
+  host or from any other origin are refused.
+- `XTEAM_USER` / `XTEAM_PASSWORD`: while they are set, that account exists
+  with that password (12 characters or more). Changing the password signs
+  out every session. Only a scrypt hash is stored, in `~/.xteam/users.json`.
+- Once any account exists, every API call needs a signed-in session: a
+  30-day HttpOnly cookie, `Secure` over HTTPS. After 20 wrong passwords in
+  15 minutes, sign-in is closed until that window has passed.
+- With `XTEAM_ORIGIN` set, or `XTEAM_LISTEN` set to anything but localhost,
+  the hub will not start without an account. Locally with no account it
+  stays open to this computer, as before.
+- The hub's user needs the SSH keys for your machines, and `~/.xteam` is
+  everything it knows: back it up.
