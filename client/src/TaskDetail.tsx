@@ -230,9 +230,13 @@ export function TaskDetail({ task, project, assignee }: Props) {
   )
 }
 
-/** What the task asks for. Yours to write until an agent is on it. */
+/**
+ * What the task asks for. Read as text, cut short when it is long; yours to
+ * edit, by clicking it, until an agent is on it.
+ */
 function Description({ task, project }: { task: Task; project: Project }) {
   const [text, setText] = useState(task.description)
+  const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // what the hub has, when that changes under us and we have not typed
   const saved = useRef(task.description)
@@ -241,10 +245,20 @@ function Description({ task, project }: { task: Task; project: Project }) {
     saved.current = task.description
   }, [task.description])
 
-  if (task.status === 'working' || task.status === 'done') {
-    return task.description.trim() ? (
-      <p className="task-description is-fixed">{task.description}</p>
-    ) : null
+  const fixed = task.status === 'working' || task.status === 'done'
+
+  if (fixed || (!editing && text.trim())) {
+    const shown = fixed ? task.description : text
+    if (!shown.trim()) return null
+    return (
+      <>
+        <ClampedText
+          text={shown}
+          onEdit={fixed ? undefined : () => setEditing(true)}
+        />
+        {error && <p className="form-error">{error}</p>}
+      </>
+    )
   }
 
   return (
@@ -253,6 +267,8 @@ function Description({ task, project }: { task: Task; project: Project }) {
         className="input task-description"
         value={text}
         rows={Math.min(12, Math.max(3, text.split('\n').length + 1))}
+        // opened by a click on the text, so the click's place is where you write
+        autoFocus={editing}
         placeholder={
           task.runs === 0
             ? `What should be done, and how will you know it is right? The title alone is all the agent gets otherwise.${project.repos.length > 1 ? ' Say which repository, if it matters.' : ''}`
@@ -260,10 +276,17 @@ function Description({ task, project }: { task: Task; project: Project }) {
         }
         aria-label="Description"
         onInput={(event) => setText(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            setText(task.description)
+            setEditing(false)
+          }
+        }}
         // what is in the box, not what was last drawn: leaving can come
         // before the redraw that follows the last keystroke
         onBlur={(event) => {
           const written = event.currentTarget.value
+          setEditing(false)
           if (written === task.description) return
           setError(null)
           hub
@@ -273,6 +296,60 @@ function Description({ task, project }: { task: Task; project: Project }) {
       />
       {error && <p className="form-error">{error}</p>}
     </>
+  )
+}
+
+/**
+ * Text that shows its first few lines until you ask for the rest. With
+ * `onEdit`, a click on it (that is not choosing words to copy) edits it.
+ */
+function ClampedText({ text, onEdit }: { text: string; onEdit?: () => void }) {
+  const [expanded, setExpanded] = useState(false)
+  const [overflows, setOverflows] = useState(false)
+  const box = useRef<HTMLDivElement | null>(null)
+
+  // whether the cut hides anything, as the text and the width change
+  useEffect(() => {
+    const el = box.current
+    if (!el || expanded) return
+    const measure = () => setOverflows(el.scrollHeight > el.clientHeight + 1)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [text, expanded])
+
+  return (
+    <div className="task-description-wrap">
+      <div
+        ref={box}
+        className={`task-description is-text${expanded ? '' : ' is-clamped'}${onEdit ? ' is-editable' : ''}`}
+        role={onEdit ? 'button' : undefined}
+        tabIndex={onEdit ? 0 : undefined}
+        aria-label={onEdit ? 'Edit the description' : undefined}
+        onClick={() => {
+          if (!onEdit || window.getSelection()?.toString()) return
+          onEdit()
+        }}
+        onKeyDown={(event) => {
+          if (onEdit && event.key === 'Enter') {
+            event.preventDefault()
+            onEdit()
+          }
+        }}
+      >
+        {text}
+      </div>
+      {(overflows || expanded) && (
+        <button
+          type="button"
+          className="task-description-more"
+          onClick={() => setExpanded((was) => !was)}
+        >
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </div>
   )
 }
 

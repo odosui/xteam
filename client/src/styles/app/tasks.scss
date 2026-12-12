@@ -508,12 +508,69 @@ button.prio {
   padding-bottom: $unit0;
 }
 
-.task-description.is-fixed {
+// The description, as text or as the box to edit it: either way its words
+// start where the title's do, and the box's padding reaches out past them,
+// so switching between the two moves nothing.
+// no wider than the row's own padding at its narrowest, or it would stick out
+$description-pad: 10px;
+
+.task-description,
+// past `textarea.input`, which comes later and would set its own padding
+textarea.input.task-description {
+  margin: (-$unit1) (-$description-pad) 0;
+  padding: $unit1 $description-pad;
+}
+
+textarea.input.task-description {
+  width: calc(100% + #{2 * $description-pad});
+}
+
+.task-description.is-text {
+  border: 1px solid transparent;
+  border-radius: $radius-md;
   font-size: $text1;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  color: var(--color-text);
+  @include transition(background-color, border-color);
+
+  &.is-clamped {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+    overflow: hidden;
+  }
+
+  &.is-editable {
+    cursor: text;
+
+    &:hover {
+      border-color: var(--color-border);
+      background-color: var(--color-bg);
+    }
+
+    &:focus-visible {
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px var(--color-focus-ring);
+    }
+  }
+}
+
+.task-description-more {
+  margin-top: $unit0;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 13px;
+  font-weight: 550;
   color: var(--color-text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+  }
 }
 
 .task-state {
