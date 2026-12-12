@@ -20,17 +20,13 @@ export const STATUS_LABEL: Record<Status, string> = {
 
 const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2 }
 
-// among tasks that matter equally, the one waiting on you comes first
-const STATUS_RANK: Record<Status, number> = { needs: 0, working: 1, todo: 2, done: 3 }
-
 const taskNumber = (task: Task) => Number(task.id.split('-').pop())
 
-/** Most important first; among equals, what waits on you, then the oldest. */
+/** Most important first; among equals, the newest. */
 export function byPriority(a: Task, b: Task) {
   return (
     PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
-    STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
-    taskNumber(a) - taskNumber(b)
+    taskNumber(b) - taskNumber(a)
   )
 }
 
