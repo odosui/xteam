@@ -60,6 +60,35 @@ export interface Machine {
   login: Login | null;
   addedAt: string;
   checkedAt: string | null;
+  /** How much of its Claude account's limits were used, when last heard. */
+  usage?: Usage | null;
+  /** True while a usage check is running on it. */
+  checkingUsage?: boolean;
+  /** Why the last usage check found nothing, when it did not. */
+  usageError?: string | null;
+}
+
+/**
+ * One of the account's rolling limits: five_hour, seven_day, and whatever
+ * others Claude reports (a weekly one for a single model, say).
+ */
+export interface UsageWindow {
+  /** From 0 to 1. */
+  utilization: number;
+  resetsAt: string | null;
+  /** allowed, allowed_warning or rejected. */
+  status: string | null;
+}
+
+/**
+ * What Claude Code says about the account's limits in the stream of every
+ * run. Read off task runs as they happen, and off a short question when
+ * asked for.
+ */
+export interface Usage {
+  status: string | null;
+  windows: Record<string, UsageWindow>;
+  seenAt: string;
 }
 
 /** The names Claude Code takes for "the latest model of this kind". */

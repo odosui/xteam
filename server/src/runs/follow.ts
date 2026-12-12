@@ -5,6 +5,7 @@ import { inTurn, onMachine } from './machine.ts'
 import { publish } from './publish.ts'
 import { RUN_SECONDS, fail, sleep, touch } from './state.ts'
 import { wake } from './wake.ts'
+import { noteUsage } from '../usage.ts'
 
 // FOLLOWING A RUN
 //
@@ -91,6 +92,8 @@ export async function follow(task: Task) {
               note = did.slice(0, 140)
             }
           }
+        } else if (event.type === 'rate_limit_event') {
+          noteUsage(machine, event.rate_limit_info)
         } else if (event.type === 'result') {
           ending = event
         }

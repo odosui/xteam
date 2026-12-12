@@ -161,6 +161,9 @@ export async function storeToken(id: string, token: string) {
   }
   step(machine, "login").detail =
     "Signed in. The token is stored on the machine.";
+  // perhaps another account, whose usage is not yet known
+  machine.usage = null;
+  machine.usageError = null;
   touch(machine);
   void runSetup(id, "runner");
   return true;

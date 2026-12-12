@@ -175,7 +175,7 @@ $lead: 24px;
   letter-spacing: var(--meta-tracking);
   color: var(--color-text-muted);
 
-  > *:not(:last-child):not(:has(+ .task-prio))::after {
+  > *:not(:last-child):not(:has(+ .task-prio)):not(:has(+ .task-activity))::after {
     content: '·';
     margin: 0 $unit0 + 2px;
     font-weight: 400;
@@ -198,9 +198,29 @@ $lead: 24px;
   }
 }
 
-// what it is doing right now: one line, however long the command
-.task.is-working .task-note {
+// what it is doing right now, closing the line on a tint of its own. The
+// line does not wrap while it runs: the activity shrinks to what is left,
+// so a longer command never pushes it, or the row, onto another line
+.task.is-working .task-meta {
+  flex-wrap: nowrap;
+
+  > * {
+    flex: none;
+  }
+}
+
+.task-meta > *:has(+ .task-activity) {
+  margin-right: $unit1;
+}
+
+.task.is-working .task-meta > .task-activity {
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 46ch;
+  padding: 0 $unit1;
+  border-radius: var(--radius-control);
+  background-color: var(--color-accent-soft);
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

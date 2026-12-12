@@ -15,6 +15,7 @@ import { routeGitHub, routeProjects, routeTasks } from "./routes.ts";
 import { resumeRuns } from "./runs/start.ts";
 import { wake } from "./runs/wake.ts";
 import { checkMachine, runSetup, storeToken } from "./setup.ts";
+import { checkUsage } from "./usage.ts";
 import { expandHome, forgetHostKey } from "./utils/ssh.ts";
 import {
   HOME,
@@ -332,6 +333,14 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     case "check":
       idle(machine);
       void checkMachine(machine.id);
+      return send(res, 202, { ok: true });
+
+    case "usage":
+      if (machine.state !== "ready")
+        throw new Refusal(409, "The machine is not ready yet.");
+      if (machine.checkingUsage)
+        throw new Refusal(409, "Its usage is being checked already.");
+      void checkUsage(machine.id);
       return send(res, 202, { ok: true });
 
     case "login": {

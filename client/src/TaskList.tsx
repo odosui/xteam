@@ -278,7 +278,7 @@ function TaskRow({
         </button>
         <span className="task-meta">
           <span className="task-id">{task.id}</span>
-          {state && (
+          {state && !running && (
             <span
               className={`task-note${task.status === 'needs' ? ` is-${task.need}` : ''}`}
             >
@@ -300,6 +300,12 @@ function TaskRow({
                 : (priority) => onChange(task.id, { priority })
             }
           />
+          {/* last, so its changing length moves nothing else on the line */}
+          {state && running && (
+            <span className="task-activity" title={state}>
+              {state}
+            </span>
+          )}
         </span>
       </div>
 

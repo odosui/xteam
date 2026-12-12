@@ -12,8 +12,10 @@ import {
   type NewMachine,
   type Step,
   type StepId,
+  type Usage,
   hub,
 } from './api'
+import { ago } from './data'
 import { Dropdown, MenuAction } from './ui/Dropdown'
 import { StatusIcon } from './ui/StatusIcon'
 import type { Teammate } from './team'
@@ -246,6 +248,76 @@ function facts(machine: Machine) {
   ].filter(Boolean)
 }
 
+const WINDOW_LABEL: Record<string, string> = {
+  five_hour: '5-hour',
+  seven_day: 'Weekly',
+  seven_day_opus: 'Weekly, Opus',
+  seven_day_sonnet: 'Weekly, Sonnet',
+}
+
+/** "14:00" today, "Fri 09:00" later on. */
+function resets(iso: string) {
+  const at = new Date(iso)
+  const time = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  if (at.getTime() - Date.now() < 20 * 60 * 60_000) return time
+  return `${at.toLocaleDateString([], { weekday: 'short' })} ${time}`
+}
+
+/** How full each of the account's limits is, as Claude last reported it. */
+function UsageMeters({ machine }: { machine: Machine }) {
+  const usage: Usage | null | undefined = machine.usage
+  const windows = Object.entries(usage?.windows ?? {}).filter(
+    // a window that has reset since it was seen says nothing any more
+    ([, w]) => !w.resetsAt || Date.parse(w.resetsAt) > Date.now(),
+  )
+  return (
+    <div className="machine-usage">
+      <span className="machine-usage-title">Claude usage</span>
+      {windows.map(([name, w]) => {
+        const percent = Math.round(Math.min(1, Math.max(0, w.utilization)) * 100)
+        const tone =
+          w.status === 'rejected' || percent >= 100
+            ? 'is-full'
+            : w.status === 'allowed_warning' || percent >= 80
+              ? 'is-high'
+              : ''
+        return (
+          <span key={name} className={`usage-window ${tone}`}>
+            <span className="usage-label">{WINDOW_LABEL[name] ?? name.replace(/_/g, ' ')}</span>
+            <span
+              className="usage-bar"
+              role="meter"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent}
+              aria-label={`${WINDOW_LABEL[name] ?? name} limit used`}
+            >
+              <span style={{ width: `${percent}%` }} />
+            </span>
+            <span className="usage-percent">{percent}%</span>
+            {w.resetsAt && <span className="usage-reset">resets {resets(w.resetsAt)}</span>}
+          </span>
+        )
+      })}
+      {usage && windows.length === 0 && !machine.checkingUsage && (
+        <span className="usage-reset">Every limit has reset since it was last seen.</span>
+      )}
+      <span className="usage-reset">
+        {machine.checkingUsage
+          ? 'Checking…'
+          : usage
+            ? ago(usage.seenAt) === 'now'
+              ? 'just now'
+              : `${ago(usage.seenAt)} ago`
+            : null}
+      </span>
+      {machine.usageError && !machine.checkingUsage && (
+        <span className="usage-error">{machine.usageError}</span>
+      )}
+    </div>
+  )
+}
+
 function MachineCard({ machine, team }: { machine: Machine; team: Teammate[] }) {
   // a machine that is ready has nothing to show but that; its setup is
   // there to be opened
@@ -296,6 +368,15 @@ function MachineCard({ machine, team }: { machine: Machine; team: Teammate[] }) 
                 }}
               >
                 Check it now
+              </MenuAction>
+              <MenuAction
+                disabled={machine.state !== 'ready' || machine.checkingUsage}
+                onSelect={() => {
+                  close()
+                  run(() => hub.checkUsage(machine.id))
+                }}
+              >
+                Check Claude usage
               </MenuAction>
               <MenuAction
                 disabled={machine.busy}
@@ -351,6 +432,10 @@ function MachineCard({ machine, team }: { machine: Machine; team: Teammate[] }) 
         <p className="machine-facts">
           Team here: {team.map((m) => `${m.name} (${m.modelLabel})`).join(', ')}
         </p>
+      )}
+
+      {(machine.usage || machine.checkingUsage || machine.usageError) && (
+        <UsageMeters machine={machine} />
       )}
 
       {settled && machine.facts.answered && !open && (

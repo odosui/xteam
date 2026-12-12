@@ -47,6 +47,7 @@ function load(): Machine[] {
   for (const machine of saved) {
     machine.busy = false;
     machine.login = null;
+    machine.checkingUsage = false;
     for (const step of machine.steps) {
       if (step.state === "running") {
         step.state = "failed";
