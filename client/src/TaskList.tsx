@@ -18,6 +18,7 @@ import { TaskDetail } from './TaskDetail'
 import type { Teammate } from './team'
 import { Avatar } from './ui/Avatar'
 import { Dropdown, MenuItem } from './ui/Dropdown'
+import { AttachButton, Thumbs, pasted, useDrop } from './ui/Images'
 import { PriorityBadge } from './ui/PriorityBadge'
 import { StatusIcon } from './ui/StatusIcon'
 import { useFlip } from './ui/useFlip'
@@ -28,7 +29,11 @@ type Props = {
   members: Teammate[]
   /** Shown when nothing is open. */
   emptyText: string
-  onAdd: (title: string, description: string) => Promise<unknown>
+  onAdd: (
+    title: string,
+    description: string,
+    images: File[],
+  ) => Promise<unknown>
 }
 
 /**
@@ -68,9 +73,11 @@ export function TaskList({ tasks, project, members, emptyText, onAdd }: Props) {
   return (
     <main className="tasks">
       <AddTask
-        onAdd={(title, description) => {
+        onAdd={(title, description, images) => {
           setError(null)
-          onAdd(title, description).catch((failure: Error) => setError(failure.message))
+          onAdd(title, description, images).catch((failure: Error) =>
+            setError(failure.message),
+          )
         }}
       />
 
@@ -111,33 +118,50 @@ export function TaskList({ tasks, project, members, emptyText, onAdd }: Props) {
 }
 
 /**
- * A title, and once there is one, room for the rest: Enter in the title adds
- * it as it is, ⌘/Ctrl+Enter adds it from either box.
+ * A title, and once there is one, room for the rest — words and pictures:
+ * Enter in the title adds it as it is, ⌘/Ctrl+Enter adds it from either box.
  */
 function AddTask({
   onAdd,
 }: {
-  onAdd: (title: string, description: string) => void
+  onAdd: (title: string, description: string, images: File[]) => void
 }) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
+  // pictures go to the hub once the task they belong to is there
+  const [images, setImages] = useState<{ file: File; src: string }[]>([])
   const titleRef = useRef<HTMLInputElement | null>(null)
+
+  const attach = (files: File[]) =>
+    setImages((all) => [
+      ...all,
+      ...files.map((file) => ({ file, src: URL.createObjectURL(file) })),
+    ])
 
   const add = () => {
     if (!title.trim()) return
-    onAdd(title.trim(), body.trim())
+    onAdd(
+      title.trim(),
+      body.trim(),
+      images.map((i) => i.file),
+    )
+    for (const image of images) URL.revokeObjectURL(image.src)
     setTitle('')
     setBody('')
+    setImages([])
     titleRef.current?.focus()
   }
 
-  // shown while there is something in either box, so clearing the title
-  // does not take away what was written under it
-  const expanded = Boolean(title.trim() || body)
+  const { over, handlers } = useDrop(attach)
+
+  // shown while there is something in any of it, so clearing the title
+  // does not take away what was put under it
+  const expanded = Boolean(title.trim() || body || images.length)
 
   return (
     <form
-      className={`task-add${expanded ? ' is-expanded' : ''}`}
+      className={`task-add${expanded ? ' is-expanded' : ''}${over ? ' is-dropping' : ''}`}
+      {...handlers}
       onSubmit={(event) => {
         event.preventDefault()
         add()
@@ -154,6 +178,7 @@ function AddTask({
           placeholder="Add a task…"
           aria-label="Add a task"
           onInput={(event) => setTitle(event.currentTarget.value)}
+          onPaste={(event) => pasted(event, attach)}
         />
         <span
           className={`task-add-hint${title.trim() ? ' is-shown' : ''}`}
@@ -163,20 +188,35 @@ function AddTask({
         </span>
       </label>
       {expanded && (
-        <textarea
-          className="task-add-body"
-          value={body}
-          rows={Math.min(12, Math.max(2, body.split('\n').length + 1))}
-          placeholder="Details, if it needs more than a title… (⌘↵ to add)"
-          aria-label="Details"
-          onInput={(event) => setBody(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-              event.preventDefault()
-              add()
-            }
-          }}
-        />
+        <div className="task-add-more">
+          <textarea
+            className="task-add-body"
+            value={body}
+            rows={Math.min(12, Math.max(2, body.split('\n').length + 1))}
+            placeholder="Details, if it needs more than a title… (⌘↵ to add)"
+            aria-label="Details"
+            onInput={(event) => setBody(event.currentTarget.value)}
+            onPaste={(event) => pasted(event, attach)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault()
+                add()
+              }
+            }}
+          />
+          <Thumbs
+            items={images.map((image, at) => ({
+              key: image.src,
+              src: image.src,
+              name: image.file.name,
+              onRemove: () => {
+                URL.revokeObjectURL(image.src)
+                setImages((all) => all.filter((_, i) => i !== at))
+              },
+            }))}
+          />
+          <AttachButton onFiles={attach} />
+        </div>
       )}
     </form>
   )

@@ -83,9 +83,13 @@ function guard(req: IncomingMessage) {
     throw new Refusal(403, "Not from this origin.");
   }
 
+  // JSON, or a picture: either way not something a page elsewhere can send
+  // without asking first
   if (
     req.method !== "GET" &&
-    !/^application\/json\b/.test(req.headers["content-type"] ?? "")
+    !/^(application\/json|image\/(png|jpeg|gif|webp))\b/.test(
+      req.headers["content-type"] ?? "",
+    )
   ) {
     throw new Refusal(415, "Send JSON.");
   }
@@ -280,7 +284,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
 
   if (resource === "members") return routeMembers(req, res, method, id, action);
   if (resource === "projects") return routeProjects(req, res, method, id);
-  if (resource === "tasks") return routeTasks(req, res, method, id, action);
+  if (resource === "tasks")
+    return routeTasks(req, res, method, id, action, sub);
   if (resource === "github") return routeGitHub(req, res, method);
   if (resource !== "machines") throw new Refusal(404, "Not found.");
 

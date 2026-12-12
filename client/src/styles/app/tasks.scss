@@ -85,9 +85,15 @@ $lead: 24px;
   cursor: text;
 }
 
-// under the title, starting where it starts
-.task-add-body {
+// under the title, starting where it starts: the details, their pictures
+.task-add-more {
+  display: flex;
+  flex-direction: column;
+  gap: $unit2;
   margin-left: calc(#{$lead} + var(--row-gap));
+}
+
+.task-add-body {
   font-size: $text1;
   line-height: 1.5;
   resize: vertical;
@@ -506,6 +512,15 @@ button.prio {
   gap: $unit2 + 2px;
   margin-top: $unit2;
   padding-bottom: $unit0;
+}
+
+// What the task asks for: its words, then its pictures, all one place to
+// drop more on.
+.task-brief {
+  display: flex;
+  flex-direction: column;
+  gap: $unit2;
+  border-radius: $radius-md;
 }
 
 // The description, as text or as the box to edit it: either way its words

@@ -32,6 +32,8 @@ export async function onMachine(
     repos?: ProjectRepo[];
     token?: boolean;
     timeoutMs?: number;
+    /** More script, run after the script itself. */
+    tail?: string;
   } = {},
 ): Promise<Result> {
   const repos = options.repos ?? findProject(task.projectId)?.repos ?? [];
@@ -54,7 +56,7 @@ export async function onMachine(
   const facts: Record<string, string> = {};
   const { code, timedOut } = await runScript(
     machine,
-    `${head}\n${PRELUDE}${remote("_task")}\n${remote(script)}`,
+    `${head}\n${PRELUDE}${remote("_task")}\n${remote(script)}\n${options.tail ?? ""}\n`,
     (line) => {
       const fact = /^::fact ([a-z_]+)=(.*)$/.exec(line.text);
       if (fact) facts[fact[1]!] = fact[2]!;

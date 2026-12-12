@@ -151,6 +151,18 @@ export interface TaskPull {
   merged: boolean;
 }
 
+/** A picture that goes with a task, for its agent to look at. */
+export interface TaskImage {
+  id: string;
+  /** The file's name, as it was when it was added. */
+  name: string;
+  type: string;
+  size: number;
+  addedAt: string;
+  /** Whether an agent has been told about it yet. */
+  sent: boolean;
+}
+
 export interface Task {
   /** The project's key and a number: `XT-12`. */
   id: string;
@@ -159,6 +171,8 @@ export interface Task {
   projectId: string;
   title: string;
   description: string;
+  /** Pictures that go with the description, oldest first. */
+  images: TaskImage[];
   status: TaskStatus;
   priority: Priority;
   assigneeId: string | null;

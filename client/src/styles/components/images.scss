@@ -1,0 +1,101 @@
+@use '../vars' as *;
+
+// PICTURES
+//
+// A task's pictures, small and side by side, each a way to the full size.
+// Taking one away is a corner button that shows itself when you point at it.
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $unit1;
+}
+
+.thumb {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  background-color: var(--color-bg);
+
+  a {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    @include transition(opacity);
+  }
+
+  // on its way to the hub
+  &.is-busy img {
+    opacity: 0.45;
+  }
+}
+
+.thumb-remove {
+  position: absolute;
+  top: $unit0;
+  right: $unit0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  @include transition(opacity);
+
+  .thumb:hover &,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  // nothing to point with: always there
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+// "attach images", quiet: most tasks need none
+.attach {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  @include transition(color);
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+.attach-hint {
+  font-weight: 400;
+  color: var(--color-text-faint);
+}
+
+// somewhere pictures can be dropped, with some held over it
+.is-dropping {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: 4px;
+}

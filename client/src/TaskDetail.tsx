@@ -7,6 +7,7 @@ import {
 import { type LogEntry, hub } from './api'
 import { type Project, type Task, ago } from './data'
 import type { Teammate } from './team'
+import { AttachButton, type Thumb, Thumbs, pasted, useDrop } from './ui/Images'
 import { Markdown } from './ui/Markdown'
 
 type Props = {
@@ -230,14 +231,21 @@ export function TaskDetail({ task, project, assignee }: Props) {
   )
 }
 
+/** A picture on its way to the hub, shown from the file until the hub has it. */
+type Upload = { key: string; file: File; src: string; id?: string }
+
 /**
- * What the task asks for. Read as text, cut short when it is long; yours to
- * edit, by clicking it, until an agent is on it.
+ * What the task asks for, in words and pictures. The words are read as text,
+ * cut short when long, and edited by clicking them; pictures are dropped,
+ * pasted or picked. Both are yours to change until an agent is on it.
  */
 function Description({ task, project }: { task: Task; project: Project }) {
   const [text, setText] = useState(task.description)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [uploads, setUploads] = useState<Upload[]>([])
+  // one at a time, so they keep the order they were given in
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
   // what the hub has, when that changes under us and we have not typed
   const saved = useRef(task.description)
   useEffect(() => {
@@ -245,24 +253,75 @@ function Description({ task, project }: { task: Task; project: Project }) {
     saved.current = task.description
   }, [task.description])
 
+  // an upload is let go once the hub's own copy is on the page in its place
+  useEffect(() => {
+    const arrived = uploads.filter(
+      (u) => u.id && task.images.some((i) => i.id === u.id),
+    )
+    if (arrived.length === 0) return
+    for (const u of arrived) URL.revokeObjectURL(u.src)
+    setUploads((all) => all.filter((u) => !arrived.includes(u)))
+  }, [task.images])
+
   const fixed = task.status === 'working' || task.status === 'done'
 
-  if (fixed || (!editing && text.trim())) {
-    const shown = fixed ? task.description : text
-    if (!shown.trim()) return null
-    return (
-      <>
-        <ClampedText
-          text={shown}
-          onEdit={fixed ? undefined : () => setEditing(true)}
-        />
-        {error && <p className="form-error">{error}</p>}
-      </>
-    )
+  const attach = (files: File[]) => {
+    setError(null)
+    for (const file of files) {
+      const upload: Upload = {
+        key: `${file.name}-${Math.random()}`,
+        file,
+        src: URL.createObjectURL(file),
+      }
+      setUploads((all) => [...all, upload])
+      queue.current = queue.current.then(() =>
+        hub.addTaskImage(task.id, file).then(
+          (image) =>
+            setUploads((all) =>
+              all.map((u) => (u === upload ? { ...u, id: image.id } : u)),
+            ),
+          (failure: Error) => {
+            setError(`${file.name}: ${failure.message}`)
+            URL.revokeObjectURL(upload.src)
+            setUploads((all) => all.filter((u) => u !== upload))
+          },
+        ),
+      )
+    }
   }
 
-  return (
-    <>
+  const { over, handlers } = useDrop(attach, !fixed)
+
+  const thumbs: Thumb[] = [
+    ...task.images.map((image) => ({
+      key: image.id,
+      src: hub.taskImageUrl(task.id, image.id),
+      name: image.name,
+      onRemove: fixed
+        ? undefined
+        : () => {
+            setError(null)
+            hub
+              .removeTaskImage(task.id, image.id)
+              .catch((failure: Error) => setError(failure.message))
+          },
+    })),
+    ...uploads
+      .filter((u) => !(u.id && task.images.some((i) => i.id === u.id)))
+      .map((u) => ({ key: u.key, src: u.src, name: u.file.name, busy: true })),
+  ]
+
+  if (fixed && !task.description.trim() && thumbs.length === 0) return null
+
+  let words
+  if (fixed) {
+    words = task.description.trim() ? (
+      <ClampedText text={task.description} />
+    ) : null
+  } else if (!editing && text.trim()) {
+    words = <ClampedText text={text} onEdit={() => setEditing(true)} />
+  } else {
+    words = (
       <textarea
         className="input task-description"
         value={text}
@@ -276,6 +335,7 @@ function Description({ task, project }: { task: Task; project: Project }) {
         }
         aria-label="Description"
         onInput={(event) => setText(event.currentTarget.value)}
+        onPaste={(event) => pasted(event, attach)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             setText(task.description)
@@ -294,8 +354,16 @@ function Description({ task, project }: { task: Task; project: Project }) {
             .catch((failure: Error) => setError(failure.message))
         }}
       />
+    )
+  }
+
+  return (
+    <div className={`task-brief${over ? ' is-dropping' : ''}`} {...handlers}>
+      {words}
+      <Thumbs items={thumbs} />
+      {!fixed && <AttachButton onFiles={attach} />}
       {error && <p className="form-error">{error}</p>}
-    </>
+    </div>
   )
 }
 
@@ -381,7 +449,9 @@ function History({ task }: { task: Task }) {
   if (!entries) return null
   return (
     <div className="task-log">
-      {entries.length === 0 && <p className="task-log-line is-hub">Nothing yet.</p>}
+      {entries.length === 0 && (
+        <p className="task-log-line is-hub">Nothing yet.</p>
+      )}
       {entries.map((entry, at) => (
         <p key={at} className={`task-log-line is-${entry.kind}`}>
           <time>{new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>

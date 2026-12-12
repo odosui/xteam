@@ -22,6 +22,21 @@ export async function body<T>(req: IncomingMessage): Promise<T> {
   }
 }
 
+/** A body as it came, for what is not JSON: no more than `limit` bytes of it. */
+export async function rawBody(
+  req: IncomingMessage,
+  limit: number,
+): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > limit) throw new Refusal(413, "Too much.");
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
 export const send = (res: ServerResponse, status: number, data: unknown) => {
   res.writeHead(status, {
     "content-type": "application/json",

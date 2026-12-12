@@ -175,9 +175,14 @@ const PROJECTS_FILE = join(HOME, "projects.json");
 const TASKS_FILE = join(HOME, "tasks.json");
 export const LOGS = join(HOME, "logs");
 mkdirSync(LOGS, { recursive: true, mode: 0o700 });
+/** Each task's pictures, in a folder named for its uid. */
+export const IMAGES = join(HOME, "images");
+mkdirSync(IMAGES, { recursive: true, mode: 0o700 });
 
 let projects = read<Project>(PROJECTS_FILE);
 let tasks = read<Task>(TASKS_FILE);
+// tasks from before there were pictures
+for (const task of tasks) task.images ??= [];
 
 export const allProjects = () => projects;
 export const findProject = (id: string) => projects.find((p) => p.id === id);
@@ -210,6 +215,7 @@ export function removeTask(id: string) {
   if (!task) return;
   tasks = tasks.filter((t) => t !== task);
   rmSync(join(LOGS, `${task.uid}.jsonl`), { force: true });
+  rmSync(join(IMAGES, task.uid), { recursive: true, force: true });
   tasksChanged();
 }
 

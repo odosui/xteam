@@ -135,9 +135,15 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
               }
               // a new task is nobody's until you say whose, so it is shown
               // among everybody's
-              onAdd={(title, description) => {
+              onAdd={async (title, description, images) => {
                 setMemberId(null)
-                return hub.addTask({ projectId: project.id, title, description })
+                const task = await hub.addTask({
+                  projectId: project.id,
+                  title,
+                  description,
+                })
+                for (const image of images)
+                  await hub.addTaskImage(task.id, image)
               }}
             />
           )}

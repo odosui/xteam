@@ -11,6 +11,7 @@ import type {
   NewTask,
   Project,
   Task,
+  TaskImage,
 } from '../../server/src/types.ts'
 
 export type {
@@ -22,6 +23,7 @@ export type {
   Project,
   ProjectRepo,
   Task,
+  TaskImage,
   TaskPull,
   TaskStatus,
   Login,
@@ -48,6 +50,24 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   }
   const data = await response.json().catch(() => ({}))
   if (response.status === 401 && path !== '/session') signedOut()
+  if (!response.ok) throw new Error(data.error ?? 'The hub is not answering.')
+  return data
+}
+
+/** Send a picture to the hub as it is, rather than as JSON. */
+async function upload<T>(path: string, file: File): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, {
+      method: 'POST',
+      headers: { 'content-type': file.type, 'x-file-name': encodeURIComponent(file.name) },
+      body: file,
+    })
+  } catch {
+    throw new Error('The hub is not answering.')
+  }
+  const data = await response.json().catch(() => ({}))
+  if (response.status === 401) signedOut()
   if (!response.ok) throw new Error(data.error ?? 'The hub is not answering.')
   return data
 }
@@ -143,6 +163,10 @@ export const hub = {
   stopTask: (id: string) => call('POST', `/tasks/${id}/stop`),
   publishTask: (id: string) => call('POST', `/tasks/${id}/publish`),
   taskLog: (id: string) => call<LogEntry[]>('GET', `/tasks/${id}/log`),
+  addTaskImage: (id: string, file: File) => upload<TaskImage>(`/tasks/${id}/images`, file),
+  removeTaskImage: (id: string, imageId: string) =>
+    call('DELETE', `/tasks/${id}/images/${imageId}`),
+  taskImageUrl: (id: string, imageId: string) => `/api/tasks/${id}/images/${imageId}`,
 
   connectGitHub: (token: string) => call<GitHubStatus>('POST', '/github', { token }),
   disconnectGitHub: () => call<GitHubStatus>('DELETE', '/github'),

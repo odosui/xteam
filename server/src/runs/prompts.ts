@@ -1,4 +1,5 @@
-import type { Member, Project, ProjectRepo, Task } from '../types.ts'
+import { agentPath } from '../images.ts'
+import type { Member, Project, ProjectRepo, Task, TaskImage } from '../types.ts'
 
 // WHAT THE AGENT IS TOLD
 //
@@ -17,6 +18,12 @@ function baseMoved(moves: BaseMove[]) {
   return `\n\nSince your branch was last brought up to date, the branch your work goes into has moved on:
 ${which}
 Before anything else, bring your branch up to date: merge origin/${moves.length === 1 ? moves[0]!.base : '<base>'} into it, resolve any conflicts so that both its changes and yours are kept, check that it still works, and commit the merge. Merge, do not rebase: your branch may already be on GitHub, and it is never force-pushed.`
+}
+
+function pictures(images: TaskImage[], which: string) {
+  if (images.length === 0) return ''
+  const list = images.map((i) => `- ${agentPath(i)} (${i.name})`).join('\n')
+  return `\n\n${which}, to look at with your Read tool:\n${list}`
 }
 
 export function firstPrompt(task: Task, project: Project, member: Member, moves: BaseMove[] = []) {
@@ -40,7 +47,7 @@ export function firstPrompt(task: Task, project: Project, member: Member, moves:
 
   return `You are ${member.name}, a member of a small software team. You are working on your own: nobody is watching while you run, and nobody can answer you until you finish.
 
-Your task (${task.id}): ${task.title}${task.description.trim() ? `\n\n${task.description.trim()}` : ''}
+Your task (${task.id}): ${task.title}${task.description.trim() ? `\n\n${task.description.trim()}` : ''}${pictures(task.images, task.images.length === 1 ? 'A picture goes with the task' : 'Pictures go with the task')}
 
 ${where}${baseMoved(moves)}
 
@@ -64,5 +71,6 @@ export function nextPrompt(task: Task, moves: BaseMove[] = []) {
       : reply?.to === 'review' && reply.comment
         ? `The person who gave you this task read your work and sent it back with this comment:\n\n${reply.comment}`
         : `Your last run on this task stopped before it was finished${task.error ? ` (${task.error})` : ''}.${reply?.comment ? `\n\nThe person who gave you the task adds:\n\n${reply.comment}` : ''}\n\nLook at the state of the workspace first, then carry on from where it was left.`
-  return `${said}${baseMoved(moves)}\n\nThe same rules as before apply. ${ENDING}`
+  const added = task.images.filter((i) => !i.sent)
+  return `${said}${pictures(added, added.length === 1 ? 'A picture has been added to the task since' : 'Pictures have been added to the task since')}${baseMoved(moves)}\n\nThe same rules as before apply. ${ENDING}`
 }

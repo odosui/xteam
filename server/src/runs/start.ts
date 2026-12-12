@@ -1,3 +1,4 @@
+import { imagesScript } from '../images.ts'
 import { checkMachine } from '../setup.ts'
 import { allMembers, allTasks, findMachine, findMember, findProject, findTask } from '../store.ts'
 import type { Machine, Member, Task } from '../types.ts'
@@ -114,6 +115,16 @@ async function start(task: Task, member: Member, machine: Machine) {
     for (const move of moves) {
       log(task, 'hub', `${move.base} of ${move.repo} has ${move.commits === 1 ? '1 new commit' : `${move.commits} new commits`}; asked to merge them in.`)
     }
+
+    // every run gets the pictures as they are now, whether or not it is
+    // told about them
+    const pictures = await onMachine(machine, task, 'task-images', {
+      tail: imagesScript(task),
+      timeoutMs: 10 * 60_000,
+    })
+    if (findTask(task.id) !== task || task.status !== 'working') return
+    if (pictures.code !== 0) return fail(task, pictures.error)
+
     const prompt = resume ? nextPrompt(task, moves) : firstPrompt(task, project, member, moves)
 
     const started = await onMachine(machine, task, 'task-start', {
@@ -130,6 +141,7 @@ async function start(task: Task, member: Member, machine: Machine) {
     if (findTask(task.id) !== task || task.status !== 'working') return
     if (started.code !== 0) return fail(task, started.error)
 
+    for (const image of task.images) image.sent = true
     touch(task, { note: 'Starting', reply: null, error: null, notice: null })
     void follow(task)
   } finally {

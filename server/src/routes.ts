@@ -8,6 +8,7 @@ import {
 } from "./services/github.ts";
 import { Refusal, body, send } from "./utils/http.ts";
 import { accept, cleanUp, sendBack, stop } from "./runs/decisions.ts";
+import { routeImages } from "./images.ts";
 import { readLog } from "./runs/log.ts";
 import { publish } from "./runs/publish.ts";
 import { wake } from "./runs/wake.ts";
@@ -217,6 +218,7 @@ export async function routeTasks(
   method: string,
   id: string | undefined,
   action: string | undefined,
+  sub?: string,
 ) {
   if (!id) {
     if (method === "GET") return send(res, 200, allTasks());
@@ -231,6 +233,7 @@ export async function routeTasks(
         uid: `${project.key.toLowerCase()}-${number}-${randomBytes(3).toString("hex")}`,
         projectId: project.id,
         ...taskFields(input),
+        images: [],
         status: "todo",
         need: null,
         note: null,
@@ -287,6 +290,7 @@ export async function routeTasks(
     throw new Refusal(405, "Not that way.");
   }
 
+  if (action === "images") return routeImages(req, res, method, task, sub);
   if (action === "log" && method === "GET")
     return send(res, 200, readLog(task));
   if (method !== "POST") throw new Refusal(405, "Not that way.");
