@@ -9,6 +9,7 @@ import { type Project, type Task, ago } from './data'
 import type { Teammate } from './team'
 import { AttachButton, type Thumb, Thumbs, pasted, useDrop } from './ui/Images'
 import { Markdown } from './ui/Markdown'
+import { useAutoGrow } from './ui/useAutoGrow'
 
 type Props = {
   task: Task
@@ -25,6 +26,7 @@ export function TaskDetail({ task, project, assignee }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [comment, setComment] = useState('')
+  const commentRef = useAutoGrow(comment, 12)
   // the history is open while a run is on, to watch it, and shut otherwise,
   // until you say which you want
   const [wantLog, setShowLog] = useState<boolean | null>(null)
@@ -136,9 +138,10 @@ export function TaskDetail({ task, project, assignee }: Props) {
       {asked && (
         <div className="task-reply">
           <textarea
-            className="input"
+            ref={commentRef}
+            className="input is-growing"
             value={comment}
-            rows={comment.split('\n').length > 2 ? 5 : 2}
+            rows={2}
             placeholder={
               task.need === 'question'
                 ? 'Your answer…'
@@ -244,6 +247,7 @@ function Description({ task, project }: { task: Task; project: Project }) {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [uploads, setUploads] = useState<Upload[]>([])
+  const textRef = useAutoGrow(text)
   // one at a time, so they keep the order they were given in
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   // what the hub has, when that changes under us and we have not typed
@@ -323,9 +327,10 @@ function Description({ task, project }: { task: Task; project: Project }) {
   } else {
     words = (
       <textarea
-        className="input task-description"
+        ref={textRef}
+        className="input is-growing task-description"
         value={text}
-        rows={Math.min(12, Math.max(3, text.split('\n').length + 1))}
+        rows={3}
         // opened by a click on the text, so the click's place is where you write
         autoFocus={editing}
         placeholder={

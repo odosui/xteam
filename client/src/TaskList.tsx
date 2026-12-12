@@ -21,6 +21,7 @@ import { Dropdown, MenuItem } from './ui/Dropdown'
 import { AttachButton, Thumbs, pasted, useDrop } from './ui/Images'
 import { PriorityBadge } from './ui/PriorityBadge'
 import { StatusIcon } from './ui/StatusIcon'
+import { useAutoGrow } from './ui/useAutoGrow'
 import { useFlip } from './ui/useFlip'
 
 type Props = {
@@ -131,6 +132,7 @@ function AddTask({
   // pictures go to the hub once the task they belong to is there
   const [images, setImages] = useState<{ file: File; src: string }[]>([])
   const titleRef = useRef<HTMLInputElement | null>(null)
+  const bodyRef = useAutoGrow(body)
 
   const attach = (files: File[]) =>
     setImages((all) => [
@@ -190,9 +192,10 @@ function AddTask({
       {expanded && (
         <div className="task-add-more">
           <textarea
+            ref={bodyRef}
             className="task-add-body"
             value={body}
-            rows={Math.min(12, Math.max(2, body.split('\n').length + 1))}
+            rows={2}
             placeholder="Details, if it needs more than a title… (⌘↵ to add)"
             aria-label="Details"
             onInput={(event) => setBody(event.currentTarget.value)}

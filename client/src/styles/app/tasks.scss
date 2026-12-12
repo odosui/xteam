@@ -59,6 +59,7 @@ $lead: 24px;
     padding: 0;
     border: none;
     background: none;
+    font-family: inherit;
 
     &:focus,
     &:focus-visible {
@@ -96,7 +97,8 @@ $lead: 24px;
 .task-add-body {
   font-size: $text1;
   line-height: 1.5;
-  resize: vertical;
+  // it grows with what is written in it
+  resize: none;
 }
 
 // "press return", shown only once there is something to add

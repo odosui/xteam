@@ -226,6 +226,11 @@ textarea.input {
   resize: vertical;
   @include transition(border-color, box-shadow);
 
+  // one that grows with what is written in it needs no handle
+  &.is-growing {
+    resize: none;
+  }
+
   &::placeholder {
     color: var(--color-text-faint);
   }
