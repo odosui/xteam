@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   CheckCircleFillIcon,
   ChevronDownIcon,
@@ -28,7 +28,7 @@ type Props = {
   members: Teammate[]
   /** Shown when nothing is open. */
   emptyText: string
-  onAdd: (title: string) => Promise<unknown>
+  onAdd: (title: string, description: string) => Promise<unknown>
 }
 
 /**
@@ -68,9 +68,9 @@ export function TaskList({ tasks, project, members, emptyText, onAdd }: Props) {
   return (
     <main className="tasks">
       <AddTask
-        onAdd={(title) => {
+        onAdd={(title, description) => {
           setError(null)
-          onAdd(title).catch((failure: Error) => setError(failure.message))
+          onAdd(title, description).catch((failure: Error) => setError(failure.message))
         }}
       />
 
@@ -110,23 +110,45 @@ export function TaskList({ tasks, project, members, emptyText, onAdd }: Props) {
   )
 }
 
-function AddTask({ onAdd }: { onAdd: (title: string) => void }) {
+/**
+ * A title, and once there is one, room for the rest: Enter in the title adds
+ * it as it is, ⌘/Ctrl+Enter adds it from either box.
+ */
+function AddTask({
+  onAdd,
+}: {
+  onAdd: (title: string, description: string) => void
+}) {
   const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const titleRef = useRef<HTMLInputElement | null>(null)
+
+  const add = () => {
+    if (!title.trim()) return
+    onAdd(title.trim(), body.trim())
+    setTitle('')
+    setBody('')
+    titleRef.current?.focus()
+  }
+
+  // shown while there is something in either box, so clearing the title
+  // does not take away what was written under it
+  const expanded = Boolean(title.trim() || body)
 
   return (
     <form
+      className={`task-add${expanded ? ' is-expanded' : ''}`}
       onSubmit={(event) => {
         event.preventDefault()
-        if (!title.trim()) return
-        onAdd(title.trim())
-        setTitle('')
+        add()
       }}
     >
-      <label className="task-add">
+      <label className="task-add-row">
         <span className="task-lead">
           <PlusIcon size={16} />
         </span>
         <input
+          ref={titleRef}
           type="text"
           value={title}
           placeholder="Add a task…"
@@ -140,6 +162,22 @@ function AddTask({ onAdd }: { onAdd: (title: string) => void }) {
           ↵ Enter
         </span>
       </label>
+      {expanded && (
+        <textarea
+          className="task-add-body"
+          value={body}
+          rows={Math.min(12, Math.max(2, body.split('\n').length + 1))}
+          placeholder="Details, if it needs more than a title… (⌘↵ to add)"
+          aria-label="Details"
+          onInput={(event) => setBody(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault()
+              add()
+            }
+          }}
+        />
+      )}
     </form>
   )
 }

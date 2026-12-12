@@ -135,9 +135,9 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
               }
               // a new task is nobody's until you say whose, so it is shown
               // among everybody's
-              onAdd={(title) => {
+              onAdd={(title, description) => {
                 setMemberId(null)
-                return hub.addTask({ projectId: project.id, title })
+                return hub.addTask({ projectId: project.id, title, description })
               }}
             />
           )}
