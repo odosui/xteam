@@ -14,9 +14,10 @@ import {
 
 // LOOKING FOR NEW THINGS
 //
-// Every few minutes each integration that is on asks its service what is
-// new, and each new thing becomes a task in its project — once: what it has
-// made a task of is remembered, so a task you delete is not made again.
+// Every half hour (XTEAM_SYNC_MINUTES) each integration that is on asks its
+// service what is new, and each new thing becomes a task in its project —
+// once: what it has made a task of is remembered, so a task you delete is
+// not made again.
 
 /** No more than this many tasks at a time, so a flood of errors comes in slowly. */
 const MAX_AT_ONCE = 20;
@@ -44,8 +45,7 @@ export async function syncIntegration(id: string) {
       if (hasSeen(id, thing.ref)) continue;
       // a task already made of it, perhaps before the hub last stopped
       const already = allTasks().some(
-        (t) =>
-          t.source?.integrationId === id && t.source.ref === thing.ref,
+        (t) => t.source?.integrationId === id && t.source.ref === thing.ref,
       );
       if (!already) {
         let description: string;
@@ -86,6 +86,7 @@ export async function syncIntegration(id: string) {
     integration.syncedAt = new Date().toISOString();
   } catch (error) {
     if (!(error instanceof IntegrationError)) console.error(error);
+
     integration.error =
       error instanceof IntegrationError
         ? error.message
@@ -96,11 +97,10 @@ export async function syncIntegration(id: string) {
   }
 }
 
-/** Every integration that is on, now and every few minutes from now on. */
 export function startIntegrations() {
   const all = () => {
-    for (const integration of allIntegrations())
-      if (integration.enabled) void syncIntegration(integration.id);
+    for (const i of allIntegrations())
+      if (i.enabled) void syncIntegration(i.id);
   };
   setTimeout(all, 5_000);
   setInterval(all, SYNC_MS);
