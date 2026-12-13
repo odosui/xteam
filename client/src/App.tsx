@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { hub, useHub, useRoute, useSession } from './api'
 import { Machines } from './Machines'
-import { ProjectForm } from './ProjectForm'
+import { ProjectForm, type ProjectTab } from './ProjectForm'
 import { ProjectHead } from './ProjectHead'
 import { SignIn } from './SignIn'
 import { TaskList } from './TaskList'
@@ -65,8 +65,8 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
     setForm(null)
   }
 
-  // the project form, when it is open: for a new one, or for this one
-  const [form, setForm] = useState<'new' | 'edit' | null>(null)
+  // the project form, when it is open: for a new one, or a tab of this one's
+  const [form, setForm] = useState<'new' | ProjectTab | null>(null)
   // the teammate the list is narrowed to
   const [memberId, setMemberId] = useState<string | null>(null)
   const member = members.find((m) => m.id === memberId) ?? null
@@ -92,7 +92,7 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
         current={project}
         onSelectProject={openProject}
         onNewProject={() => setForm('new')}
-        onEditProject={() => setForm('edit')}
+        onEditProject={() => setForm('general')}
         route={route}
         teamNeedsYou={members.some((m) => m.problem)}
         machinesNeedYou={machines.some(
@@ -120,7 +120,7 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
       ) : (
         /* keyed by project, so opening another one turns the page */
         <div className="page" key={project.id}>
-          {form === 'edit' ? (
+          {form === 'general' || form === 'integrations' ? (
             <main className="tasks">
               <ProjectForm
                 existing={project}
@@ -128,6 +128,8 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
                 members={members}
                 onClose={() => setForm(null)}
                 onSaved={() => setForm(null)}
+                tab={form}
+                onTab={setForm}
               />
             </main>
           ) : (
@@ -159,7 +161,8 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
               project={project}
               tasks={projectTasks}
               integrations={integrations.filter((i) => i.projectId === project.id)}
-              onEdit={() => setForm('edit')}
+              onEdit={() => setForm('general')}
+              onIntegrations={() => setForm('integrations')}
             />
             <TeamStrip
               members={members}

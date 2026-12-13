@@ -376,8 +376,51 @@
   }
 }
 
+// the parts of a project's settings, side by side under its name
+.project-tabs {
+  display: flex;
+  gap: $unit3;
+  margin-top: $unit3;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.project-tab {
+  // over the line, so the one that is open underlines itself on it
+  margin-bottom: -1px;
+  padding: $unit1 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font: inherit;
+  font-size: $text1;
+  font-weight: 550;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  @include transition(border-color, color);
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &.is-active {
+    border-bottom-color: var(--color-text);
+    color: var(--color-text);
+  }
+}
+
 // the services that add tasks by themselves, each on a line with what it
 // has been up to; its form opens under it
+.integrations {
+  display: flex;
+  flex-direction: column;
+  gap: $unit3;
+  margin-top: $unit4;
+}
+
+.project-form-done {
+  margin-top: $unit4;
+}
+
 .integration-list {
   display: flex;
   flex-direction: column;

@@ -4,6 +4,14 @@ import { type Integration, type Project, hub } from './api'
 import { Integrations } from './Integrations'
 import type { Teammate } from './team'
 
+/** The parts of a project's settings, each a tab of its own. */
+export type ProjectTab = 'general' | 'integrations'
+
+const TABS: { id: ProjectTab; label: string }[] = [
+  { id: 'general', label: 'General' },
+  { id: 'integrations', label: 'Integrations' },
+]
+
 type Props = {
   /** The project being changed; none, for a new one. */
   existing?: Project
@@ -13,6 +21,9 @@ type Props = {
   /** For the integrations of a project being changed. */
   integrations?: Integration[]
   members?: Teammate[]
+  /** The part of a project being changed that is shown. A new one has only its general part. */
+  tab?: ProjectTab
+  onTab?: (tab: ProjectTab) => void
 }
 
 /**
@@ -26,6 +37,8 @@ export function ProjectForm({
   onSaved,
   integrations = [],
   members = [],
+  tab = 'general',
+  onTab,
 }: Props) {
   const [name, setName] = useState(existing?.name ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
@@ -62,7 +75,7 @@ export function ProjectForm({
   return (
     <div className="project-form">
       <h1 className="project-form-title">
-        {existing ? `Edit ${existing.name}` : 'New project'}
+        {existing ? `${existing.name} settings` : 'New project'}
       </h1>
       {!existing && (
         <p className="project-form-lead">
@@ -70,72 +83,100 @@ export function ProjectForm({
         </p>
       )}
 
-      <form className="project-form-fields" onSubmit={submit}>
-        <label className="field">
-          <span className="field-label">Name</span>
-          <input
-            value={name}
-            required
-            autoFocus
-            maxLength={40}
-            onInput={(event) => setName(event.currentTarget.value)}
-          />
-        </label>
-
-        <label className="field">
-          <span className="field-label">
-            GitHub repositories <span className="field-optional">one a line</span>
-          </span>
-          <textarea
-            value={repos}
-            rows={Math.max(3, repos.split('\n').length + 1)}
-            spellcheck={false}
-            autoCapitalize="off"
-            placeholder={'owner/name\nowner/another#develop'}
-            onInput={(event) => setRepos(event.currentTarget.value)}
-          />
-          <span className="field-hint">
-            As <code>owner/name</code> or the address from GitHub. Work starts
-            from the default branch, or from the one you name after a{' '}
-            <code>#</code>. An agent sees all of them side by side, and each
-            one it changes gets its own pull request.
-          </span>
-        </label>
-
-        <label className="field">
-          <span className="field-label">
-            Description <span className="field-optional">optional</span>
-          </span>
-          <input
-            value={description}
-            maxLength={300}
-            onInput={(event) => setDescription(event.currentTarget.value)}
-          />
-        </label>
-
-        <GitHubAccess existing={existing} token={token} onToken={setToken} />
-
-        {error && <p className="form-error">{error}</p>}
-
-        <div className="project-form-actions">
-          <button type="submit" className="btn btn--primary" disabled={sending}>
-            {sending ? 'Checking with GitHub…' : existing ? 'Save' : 'Create project'}
-          </button>
-          {onClose && (
-            <button type="button" className="btn btn--quiet" onClick={onClose}>
-              Cancel
-            </button>
-          )}
-        </div>
-      </form>
-
-      {/* each saved on its own, so outside the form: forms do not nest */}
       {existing && (
-        <Integrations
-          project={existing}
-          integrations={integrations}
-          members={members}
-        />
+        <nav className="project-tabs" aria-label="Project settings">
+          {TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              className={`project-tab${tab === id ? ' is-active' : ''}`}
+              aria-current={tab === id ? 'page' : undefined}
+              onClick={() => onTab?.(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {/* what is typed is kept up here, so it survives a look at another tab */}
+      {(!existing || tab === 'general') && (
+        <form className="project-form-fields" onSubmit={submit}>
+          <label className="field">
+            <span className="field-label">Name</span>
+            <input
+              value={name}
+              required
+              autoFocus
+              maxLength={40}
+              onInput={(event) => setName(event.currentTarget.value)}
+            />
+          </label>
+
+          <label className="field">
+            <span className="field-label">
+              GitHub repositories <span className="field-optional">one a line</span>
+            </span>
+            <textarea
+              value={repos}
+              rows={Math.max(3, repos.split('\n').length + 1)}
+              spellcheck={false}
+              autoCapitalize="off"
+              placeholder={'owner/name\nowner/another#develop'}
+              onInput={(event) => setRepos(event.currentTarget.value)}
+            />
+            <span className="field-hint">
+              As <code>owner/name</code> or the address from GitHub. Work starts
+              from the default branch, or from the one you name after a{' '}
+              <code>#</code>. An agent sees all of them side by side, and each
+              one it changes gets its own pull request.
+            </span>
+          </label>
+
+          <label className="field">
+            <span className="field-label">
+              Description <span className="field-optional">optional</span>
+            </span>
+            <input
+              value={description}
+              maxLength={300}
+              onInput={(event) => setDescription(event.currentTarget.value)}
+            />
+          </label>
+
+          <GitHubAccess existing={existing} token={token} onToken={setToken} />
+
+          {error && <p className="form-error">{error}</p>}
+
+          <div className="project-form-actions">
+            <button type="submit" className="btn btn--primary" disabled={sending}>
+              {sending ? 'Checking with GitHub…' : existing ? 'Save' : 'Create project'}
+            </button>
+            {onClose && (
+              <button type="button" className="btn btn--quiet" onClick={onClose}>
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+
+      {/* each saved on its own, apart from the form */}
+      {existing && tab === 'integrations' && (
+        <>
+          <Integrations
+            project={existing}
+            integrations={integrations}
+            members={members}
+          />
+          {onClose && (
+            <div className="project-form-actions project-form-done">
+              <button type="button" className="btn btn--quiet" onClick={onClose}>
+                Done
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

@@ -14,12 +14,20 @@ type Props = {
   /** The project's own. */
   integrations: Integration[]
   onEdit: () => void
+  /** Opens the settings at their Integrations tab. */
+  onIntegrations: () => void
 }
 
 /** What an integration is called on the page: its kind, said properly. */
 const KIND_NAMES: Record<string, string> = { rollbar: 'Rollbar' }
 
-export function ProjectHead({ project, tasks, integrations, onEdit }: Props) {
+export function ProjectHead({
+  project,
+  tasks,
+  integrations,
+  onEdit,
+  onIntegrations,
+}: Props) {
   return (
     <header className="project-head">
       <div className="project-title-row">
@@ -48,6 +56,14 @@ export function ProjectHead({ project, tasks, integrations, onEdit }: Props) {
                 }}
               >
                 Edit project
+              </MenuAction>
+              <MenuAction
+                onSelect={() => {
+                  close()
+                  onIntegrations()
+                }}
+              >
+                Integrations
               </MenuAction>
               <div className="menu-divider" />
               <MenuAction
@@ -109,7 +125,11 @@ export function ProjectHead({ project, tasks, integrations, onEdit }: Props) {
         <ul className="project-repos">
           {integrations.map((integration) => (
             <li key={integration.id}>
-              <button type="button" className="link-plain" onClick={onEdit}>
+              <button
+                type="button"
+                className="link-plain"
+                onClick={onIntegrations}
+              >
                 <PlugIcon size={14} />
                 {KIND_NAMES[integration.kind] ?? integration.kind}
                 {!integration.enabled
