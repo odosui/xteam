@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="9" fill="#141414" />
-  <path d="M11 11l10 10M21 11L11 21" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke-width="7.09" stroke-linecap="round">
+  <!-- the cross from docs/logo.png, closed up where "team" sits in the logo -->
+  <path d="M11.55 10.97L5.88 4.55" stroke="#fc6115" />
+  <path d="M20.45 21.03L26.12 27.45" stroke="#fc6115" />
+  <path d="M20.45 10.97L26.12 4.55" stroke="#026a89" />
+  <path d="M11.55 21.03L5.88 27.45" stroke="#026a89" />
 </svg>
