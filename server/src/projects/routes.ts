@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Refusal, body, send } from "../http/core.ts";
+import { removeIntegrationsOf } from "../integrations/store.ts";
 import { cleanUp } from "../runs/decisions.ts";
 import { keepToken } from "../services/github.ts";
 import {
@@ -77,6 +78,7 @@ export async function routeProjects(
       void cleanUp(task, project.repos);
       removeTask(task.id);
     }
+    removeIntegrationsOf(project.id);
     removeProject(project.id);
     keepToken(project.id, null);
     return send(res, 200, { ok: true });
