@@ -23,6 +23,7 @@ export function createTask(
     projectId: project.id,
     ...fields,
     images: [],
+    shots: [],
     status: "todo",
     need: null,
     note: null,

@@ -14,7 +14,11 @@
 #                                       transcript, how it ended.
 #   /var/lib/xteam/tasks/<task>/claude  Claude's own state for this task, so
 #                                       a later run can pick the session up.
-#   /var/lib/xteam/tasks/<task>/meta    the hub's notes. Never shown to the agent.
+#   /var/lib/xteam/tasks/<task>/images  the task's pictures, for the agent
+#                                       to look at, read-only.
+#   /var/lib/xteam/tasks/<task>/shots   the agent's pictures, for you to
+#                                       look at: they go with its summary.
+#   /var/lib/xteam/tasks/<task>/meta   the hub's notes. Never shown to the agent.
 root=/var/lib/xteam
 task="$root/tasks/$XTEAM_TASK"
 name="xteam-task-$XTEAM_TASK"

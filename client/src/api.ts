@@ -183,6 +183,7 @@ export const hub = {
   removeIntegration: (id: string) => call('DELETE', `/integrations/${id}`),
   syncIntegration: (id: string) => call('POST', `/integrations/${id}/sync`),
   taskImageUrl: (id: string, imageId: string) => `/api/tasks/${id}/images/${imageId}`,
+  taskShotUrl: (id: string, shotId: string) => `/api/tasks/${id}/shots/${shotId}`,
 }
 
 /**

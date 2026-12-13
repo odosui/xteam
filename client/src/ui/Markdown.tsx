@@ -1,11 +1,24 @@
 import type { ReactNode } from 'react'
 
 /**
- * What an agent wrote, shown the way it meant it: paragraphs, lists, code,
- * emphasis. Only that much of Markdown — and built as elements, never as
- * HTML, so nothing an agent writes can become markup.
+ * Where a picture an agent points at is, if it is one the hub has: anything
+ * else is shown as its description and never fetched.
  */
-export function Markdown({ text }: { text: string }) {
+export type PictureSource = (src: string) => string | undefined
+
+/**
+ * What an agent wrote, shown the way it meant it: paragraphs, lists, code,
+ * emphasis, and its own pictures. Only that much of Markdown — and built as
+ * elements, never as HTML, so nothing an agent writes can become markup.
+ */
+export function Markdown({
+  text,
+  picture = () => undefined,
+}: {
+  text: string
+  picture?: PictureSource
+}) {
+  const inline = (line: string) => inlineOf(line, picture)
   const blocks: ReactNode[] = []
   const lines = text.replace(/\r/g, '').split('\n')
   let at = 0
@@ -55,19 +68,31 @@ export function Markdown({ text }: { text: string }) {
   return <div className="prose">{blocks}</div>
 }
 
-/** Code, bold and links within a line. */
-function inline(text: string): ReactNode[] {
+/** Code, bold, pictures and links within a line. */
+function inlineOf(text: string, picture: PictureSource): ReactNode[] {
   const parts: ReactNode[] = []
-  const marks = /`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g
+  const marks =
+    /`([^`]+)`|\*\*([^*]+)\*\*|!\[([^\]]*)\]\(\s*<?([^\s)>]+)>?(?:\s+"[^"]*")?\s*\)|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g
   let last = 0
   for (let found = marks.exec(text); found; found = marks.exec(text)) {
     if (found.index > last) parts.push(text.slice(last, found.index))
     if (found[1] !== undefined) parts.push(<code key={found.index}>{found[1]}</code>)
     else if (found[2] !== undefined) parts.push(<b key={found.index}>{found[2]}</b>)
-    else {
+    else if (found[4] !== undefined) {
+      const src = picture(found[4])
       parts.push(
-        <a key={found.index} href={found[4]} target="_blank" rel="noreferrer">
-          {found[3]}
+        src ? (
+          <a key={found.index} className="prose-picture" href={src} target="_blank" rel="noreferrer">
+            <img src={src} alt={found[3]} title={found[3] || undefined} loading="lazy" />
+          </a>
+        ) : (
+          <i key={found.index}>{found[3] ? `(picture: ${found[3]})` : '(picture)'}</i>
+        ),
+      )
+    } else {
+      parts.push(
+        <a key={found.index} href={found[6]} target="_blank" rel="noreferrer">
+          {found[5]}
         </a>,
       )
     }

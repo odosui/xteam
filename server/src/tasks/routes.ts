@@ -14,7 +14,7 @@ import {
 import type { NewTask } from "../types.ts";
 import { createTask } from "./create.ts";
 import { taskFields } from "./fields.ts";
-import { routeImages } from "./images.ts";
+import { routeImages, routeShots } from "./images.ts";
 
 const now = () => new Date().toISOString();
 
@@ -72,6 +72,7 @@ export async function routeTasks(
   }
 
   if (action === "images") return routeImages(req, res, method, task, sub);
+  if (action === "shots") return routeShots(res, method, task, sub);
   if (action === "log" && method === "GET")
     return send(res, 200, readLog(task));
   if (method !== "POST") throw new Refusal(405, "Not that way.");

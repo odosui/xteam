@@ -53,10 +53,14 @@ ${where}${baseMoved(moves)}
 
 How to work:
 - Do what the task asks, and check your work the way the repository checks things (its tests, its linter, its build) where that is practical.${git}
+- ${SHOTS}
 - If you cannot go on without an answer from the person who gave you the task, stop and ask, rather than guess at something that matters. Small decisions are yours to make: make them and say what you chose.
 
 ${ENDING}`
 }
+
+// see "The agent's pictures" in tasks/images.ts, and remote/task-shots.sh
+const SHOTS = `When a picture would show the result better than words — a screenshot of a screen you changed, say — save it in /shots (PNG, JPEG, GIF or WebP; a name of letters, digits, dots, dashes and underscores; up to 10 MB each and 10 in all) and show it in your final message as ![what it shows](/shots/<name>). It goes with your message to the person reviewing your work, and into the pull request if there is one. /shots is kept from run to run: remove what no longer applies. Never commit such pictures to a repository just to show them.`
 
 const ENDING = `When you finish, your final message must begin with one of these two lines, alone on its line:
 STATUS: done

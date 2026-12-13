@@ -1,6 +1,7 @@
-import { githubToken, openPull } from "../services/github.ts";
+import { githubToken, keepPictures, openPull, pictureUrl } from "../services/github.ts";
 import { findMachine, findMember, findProject } from "../store.ts";
-import type { Task } from "../types.ts";
+import { readShot, shotPath } from "../tasks/images.ts";
+import type { Task, TaskShot } from "../types.ts";
 import { log } from "./log.ts";
 import { inTurn, onMachine } from "./machine.ts";
 import { touch } from "./state.ts";
@@ -48,12 +49,30 @@ export async function publish(task: Task) {
 
   const member = task.assigneeId ? findMember(task.assigneeId) : undefined;
   for (const repo of repos.filter((r) => done.includes(r.dir))) {
+    let summary = task.summary ?? "";
+    if (task.shots.length > 0) {
+      try {
+        const commit = await keepPictures(
+          repo.repo,
+          `${task.branch!}-pictures`,
+          task.shots.map((shot) => ({ name: shot.name, data: readShot(task, shot) })),
+          `Pictures for the pull request of ${task.id}`,
+          token,
+        );
+        summary = withPictures(summary, task.shots, (shot) => pictureUrl(repo.repo, commit, shot.name));
+      } catch (error) {
+        problems.push(
+          `The pictures could not be put on ${repo.repo}, so its pull request goes without them: ${(error as Error).message}`,
+        );
+        summary = withPictures(summary, task.shots, null);
+      }
+    }
     try {
       const pull = await openPull(repo.repo, {
         branch: task.branch!,
         base: repo.base,
         title: task.title,
-        body: `${task.summary ?? ""}\n\n---\n${task.id}${member ? ` · ${member.name}` : ""} · opened by xteam`,
+        body: `${summary}\n\n---\n${task.id}${member ? ` · ${member.name}` : ""} · opened by xteam`,
       }, token);
       const known = task.pulls.find((p) => p.repo === repo.repo);
       if (known) Object.assign(known, { ...pull, merged: false });
@@ -66,4 +85,31 @@ export async function publish(task: Task) {
     }
   }
   touch(task, { note: null, error: problems.join(" ") || null });
+}
+
+/**
+ * A summary with its pictures where GitHub can show them: each
+ * `![…](/shots/<name>)` pointed at the picture's place, or, with nowhere to
+ * point, said in words. Pictures it does not show go at its end.
+ */
+export function withPictures(
+  summary: string,
+  shots: TaskShot[],
+  url: ((shot: TaskShot) => string) | null,
+) {
+  const shown = new Set<TaskShot>();
+  const show = (alt: string, shot: TaskShot) => {
+    shown.add(shot);
+    return url ? `![${alt}](${url(shot)})` : `*(picture: ${alt || shot.name})*`;
+  };
+  const text = summary.replace(
+    /!\[([^\]]*)\]\(\s*<?(\/shots\/[^\s)>]+)>?(?:\s+"[^"]*")?\s*\)/g,
+    (whole, alt: string, path: string) => {
+      const shot = shots.find((s) => shotPath(s) === path);
+      return shot ? show(alt, shot) : whole;
+    },
+  );
+  const rest = shots.filter((shot) => !shown.has(shot));
+  if (rest.length === 0 || !url) return text;
+  return `${text}\n\n${rest.map((shot) => show(shot.name, shot)).join("\n\n")}`;
 }

@@ -37,6 +37,19 @@ Environment variables for the hub: `XTEAM_HOME` (state folder, default
 `XTEAM_RUN_MINUTES` (time limit for one run, 60),
 `XTEAM_SYNC_MINUTES` (how often integrations look for new things, 30).
 
+## Pictures
+
+Pictures can go both ways. Those you attach to a task are handed to its
+agent, read-only, at `/images`. An agent can leave pictures of its own for
+you — a screenshot of a screen it changed, say — in `/shots`, a folder beside
+its workspace that is never committed, and show them in its final message as
+`![…](/shots/<name>)`. When the run ends the hub takes them in (PNG, JPEG,
+GIF or WebP, up to 10 MB each and 10 in all) and shows them with the
+summary. For the pull request, the hub puts them on a branch of their own
+beside the task's, `<task branch>-pictures`, holding nothing but them, and
+points the pull request at them there. That branch is never merged; delete
+it and the pull request loses its pictures.
+
 ## Integrations
 
 A project can hear from other services: in its Edit form, under
