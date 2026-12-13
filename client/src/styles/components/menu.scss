@@ -14,7 +14,8 @@
   position: absolute;
   top: calc(100% + #{$unit0 + 2px});
   z-index: 200;
-  min-width: 232px;
+  min-width: min(232px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
   padding: $unit0 + 2px;
   border-radius: $radius-lg;
   background-color: var(--color-surface);

@@ -191,7 +191,7 @@ function AddTask({
         {/* the way to add it where there is no Enter key: phones, touch screens */}
         <button
           type="submit"
-          className="btn btn--primary task-add-submit"
+          className="btn btn--quiet task-add-submit"
           disabled={!title.trim()}
         >
           Add

@@ -1,10 +1,12 @@
 import {
   ChevronDownIcon,
   MoonIcon,
+  PencilIcon,
   PlusIcon,
   SignOutIcon,
   SunIcon,
 } from '@primer/octicons-react'
+import type { Route } from './api'
 import type { Project, Task } from './data'
 import type { Theme } from './useTheme'
 import { Dropdown, MenuAction, MenuItem } from './ui/Dropdown'
@@ -16,7 +18,10 @@ type Props = {
   current: Project | null
   onSelectProject: (id: string) => void
   onNewProject: () => void
-  route: 'tasks' | 'machines'
+  onEditProject: () => void
+  route: Route
+  /** A teammate cannot work. */
+  teamNeedsYou: boolean
   /** A machine is waiting for something only a person can do. */
   machinesNeedYou: boolean
   theme: Theme
@@ -32,7 +37,9 @@ export function TopBar({
   current,
   onSelectProject,
   onNewProject,
+  onEditProject,
   route,
+  teamNeedsYou,
   machinesNeedYou,
   theme,
   onToggleTheme,
@@ -54,6 +61,12 @@ export function TopBar({
       <nav className="topbar-nav" aria-label="Pages">
         <a href="#/" className={`topbar-tab${route === 'tasks' ? ' is-active' : ''}`}>
           Tasks
+        </a>
+        <a href="#/team" className={`topbar-tab${route === 'team' ? ' is-active' : ''}`}>
+          Team
+          {teamNeedsYou && (
+            <span className="topbar-tab-dot" title="A teammate cannot work" />
+          )}
         </a>
         <a
           href="#/machines"
@@ -92,6 +105,15 @@ export function TopBar({
               </MenuItem>
             ))}
             <div className="menu-divider" />
+            <MenuAction
+              onSelect={() => {
+                close()
+                onEditProject()
+              }}
+            >
+              <PencilIcon size={14} />
+              Edit {current.name}
+            </MenuAction>
             <MenuAction
               onSelect={() => {
                 close()

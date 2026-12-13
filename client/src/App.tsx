@@ -5,8 +5,9 @@ import { ProjectForm } from './ProjectForm'
 import { ProjectHead } from './ProjectHead'
 import { SignIn } from './SignIn'
 import { TaskList } from './TaskList'
+import { TeamPage } from './TeamPage'
 import { teammates } from './team'
-import { TeamPanel } from './TeamPanel'
+import { TeamStrip } from './TeamStrip'
 import { TopBar } from './TopBar'
 import { type Theme, useTheme } from './useTheme'
 
@@ -89,7 +90,9 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
         current={project}
         onSelectProject={openProject}
         onNewProject={() => setForm('new')}
+        onEditProject={() => setForm('edit')}
         route={route}
+        teamNeedsYou={members.some((m) => m.problem)}
         machinesNeedYou={machines.some(
           (m) => m.state !== 'ready' && m.state !== 'setting-up',
         )}
@@ -100,6 +103,8 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
       />
       {route === 'machines' ? (
         <Machines machines={machines} members={members} online={online} />
+      ) : route === 'team' ? (
+        <TeamPage members={members} machines={machines} tasks={tasks} online={online} />
       ) : online === false ? (
         NOT_RUNNING
       ) : online === null ? null : !project || form === 'new' ? (
@@ -151,11 +156,9 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
               tasks={projectTasks}
               onEdit={() => setForm('edit')}
             />
-            <TeamPanel
+            <TeamStrip
               members={members}
-              machines={machines}
               hubOnline={online}
-              tasks={projectTasks}
               selected={memberId}
               onSelect={setMemberId}
             />

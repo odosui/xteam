@@ -4,8 +4,8 @@
 // THE PAGE
 //
 // The tasks down the left, and beside them a column that stays in view as
-// they scroll: the project — its name, where it lives, where it stands — and
-// under it the team that works it.
+// they scroll: the project — its name and where it lives — and under it
+// the team that works it, by name (see team.scss).
 .page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) $team-width;
@@ -19,7 +19,7 @@
 }
 
 // the side column scrolls on its own when the window is too short for it.
-// It reaches out by the bleed of a teammate's row, so their hover fill is
+// It reaches out by the bleed of a teammate's name, so its hover fill is
 // not cut off at its edge, and down to the foot of the window whatever it
 // holds, so a menu opened from its last row has somewhere to be
 .side {
@@ -255,136 +255,18 @@
   }
 }
 
-// WHERE IT STANDS
-//
-// Every task as a slice of one bar, by state, with the count of each under
-// it. The bar is the only place the four states sit side by side.
-.project-progress {
-  display: flex;
-  gap: 3px;
-  height: 6px;
-  margin-top: $unit3 + $unit0;
-}
-
-.project-progress-part {
-  min-width: 6px;
-  border-radius: $radius-pill;
-  @include transition(flex-grow, $speed: slow);
-
-  &.is-done {
-    background-color: var(--color-success);
-  }
-
-  &.is-working {
-    background-color: var(--color-info);
-  }
-
-  &.is-needs {
-    background-color: var(--color-orange);
-  }
-
-  &.is-todo {
-    background-color: var(--color-bg-active);
-  }
-}
-
-// two by two under the bar, in the bar's order
-.project-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: $unit0 + 2px $unit3;
-  margin-top: $unit2;
-  font-size: var(--meta-size);
-  font-weight: var(--meta-weight);
-  letter-spacing: var(--meta-tracking);
-  color: var(--color-text-muted);
-
-  li {
-    display: inline-flex;
-    align-items: center;
-    gap: $unit0 + 2px;
-  }
-
-  b {
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--color-text);
-  }
-}
-
-// what the agents have proposed and nobody has looked at: not part of the
-// bar, since none of it is a task yet, and a way down to it
-.project-stats-more {
-  grid-column: 1 / -1;
-  margin-top: $unit0;
-
-  a {
-    display: inline-flex;
-    align-items: center;
-    gap: $unit0 + 2px;
-    margin: -2px (-$unit1);
-    padding: 2px $unit1;
-    border-radius: var(--radius-control);
-    color: inherit;
-    text-decoration: none;
-    @include transition(background-color, color);
-
-    &:hover {
-      background-color: var(--color-bg-hover);
-      color: var(--color-text);
-    }
-  }
-}
-
-.project-stat-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-
-  &.is-done {
-    background-color: var(--color-success);
-  }
-
-  &.is-working {
-    background-color: var(--color-info);
-  }
-
-  &.is-needs {
-    background-color: var(--color-orange);
-  }
-
-  &.is-todo {
-    background-color: var(--color-border-strong);
-  }
-}
-
 // ON A NARROW SCREEN
 //
-// One column: the project and the team go above the tasks, no longer pinned,
-// and the team sits as many to a row as fit (see team.scss).
+// One column, of the tasks alone: the side column goes, since the top bar
+// already names the project and the Team page has the team.
 @media (max-width: #{$screen-lg-min - 0.02px}) {
   .page {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'side'
-      'tasks';
+    grid-template-areas: 'tasks';
     padding-top: $unit4;
   }
 
   .side {
-    position: static;
-    height: auto;
-    margin: 0;
-    padding: 0;
-    overflow: visible;
-  }
-
-  .project-stats {
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  .project-stats-more {
-    margin: 0 0 0 auto;
+    display: none;
   }
 }

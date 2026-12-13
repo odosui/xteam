@@ -232,10 +232,17 @@ export function useHub() {
   return { machines, members, projects, tasks, online }
 }
 
-/** Which page is open, from the address: `#/machines`, or the tasks. */
+export type Route = 'tasks' | 'team' | 'machines'
+
+/** Which page is open, from the address: `#/team`, `#/machines`, or the tasks. */
 export function useRoute() {
-  const read = () => (window.location.hash.startsWith('#/machines') ? 'machines' : 'tasks')
-  const [route, setRoute] = useState<'tasks' | 'machines'>(read)
+  const read = (): Route =>
+    window.location.hash.startsWith('#/machines')
+      ? 'machines'
+      : window.location.hash.startsWith('#/team')
+        ? 'team'
+        : 'tasks'
+  const [route, setRoute] = useState<Route>(read)
   useEffect(() => {
     const onChange = () => setRoute(read())
     window.addEventListener('hashchange', onChange)

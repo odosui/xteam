@@ -79,10 +79,19 @@ $lead: 24px;
 }
 
 // the button that adds it: there from the start, so it is clear where a
-// task goes; off until there is a title to add
+// task goes; off until there is a title to add. Only a word, with a wash
+// when pointed at: one darker than the field's own grey, so it shows
 .task-add-submit {
   height: $unit5 - 4px;
   padding: 0 $unit2;
+
+  &:not(:disabled) {
+    color: var(--color-text);
+  }
+
+  &:hover:not(:disabled) {
+    background-color: var(--color-bg-active);
+  }
 }
 
 // Enter is no help where there is no keyboard to press it on

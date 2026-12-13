@@ -1,16 +1,7 @@
 import { GitBranchIcon, KebabHorizontalIcon, RepoIcon } from '@primer/octicons-react'
 import { hub } from './api'
-import type { Project, Status, Task } from './data'
+import type { Project, Task } from './data'
 import { Dropdown, MenuAction } from './ui/Dropdown'
-
-// the bar reads left to right as progress: finished, under way, held up
-// waiting on you, not started
-const PARTS: { id: Status; label: (n: number) => string }[] = [
-  { id: 'done', label: () => 'done' },
-  { id: 'working', label: () => 'in progress' },
-  { id: 'needs', label: (n) => (n === 1 ? 'needs you' : 'need you') },
-  { id: 'todo', label: () => 'to do' },
-]
 
 type Props = {
   project: Project
@@ -19,9 +10,6 @@ type Props = {
 }
 
 export function ProjectHead({ project, tasks, onEdit }: Props) {
-  const count = (status: Status) =>
-    tasks.filter((t) => t.status === status).length
-
   return (
     <header className="project-head">
       <div className="project-title-row">
@@ -106,26 +94,6 @@ export function ProjectHead({ project, tasks, onEdit }: Props) {
           ))}
         </ul>
       )}
-
-      <div className="project-progress" aria-hidden="true">
-        {PARTS.filter((part) => count(part.id) > 0).map((part) => (
-          <span
-            key={part.id}
-            className={`project-progress-part is-${part.id}`}
-            style={{ flexGrow: count(part.id) }}
-          />
-        ))}
-      </div>
-
-      <ul className="project-stats">
-        {PARTS.map((part) => (
-          <li key={part.id}>
-            <span className={`project-stat-dot is-${part.id}`} />
-            <b>{count(part.id)}</b>
-            {part.label(count(part.id))}
-          </li>
-        ))}
-      </ul>
     </header>
   )
 }

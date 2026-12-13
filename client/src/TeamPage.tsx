@@ -1,9 +1,5 @@
 import { useState } from 'react'
-import {
-  ChevronDownIcon,
-  KebabHorizontalIcon,
-  PlusIcon,
-} from '@primer/octicons-react'
+import { ChevronDownIcon, KebabHorizontalIcon, PlusIcon } from '@primer/octicons-react'
 import { type Machine, type ModelAlias, hub } from './api'
 import type { Task } from './data'
 import { MODELS, MODEL_LABEL, type Teammate, spareName } from './team'
@@ -13,35 +9,24 @@ import { Dropdown, MenuAction, MenuItem } from './ui/Dropdown'
 type Props = {
   members: Teammate[]
   machines: Machine[]
-  /** Null until the hub has answered once. */
-  hubOnline: boolean | null
-  /** The open project's tasks, for the count each teammate carries. */
+  /** Every project's tasks, for the count each teammate carries. */
   tasks: Task[]
-  /** The teammate the task list is narrowed to, if any. */
-  selected: string | null
-  onSelect: (id: string | null) => void
+  /** Null until the hub has answered once. */
+  online: boolean | null
 }
 
 /**
  * The team: each teammate is a Claude of one kind on one of the machines.
- * They are added, changed and let go here; picking one narrows the tasks to
- * theirs.
+ * They are added, changed and let go here; the tasks page shows only their
+ * names.
  */
-export function TeamPanel({
-  members,
-  machines,
-  hubOnline,
-  tasks,
-  selected,
-  onSelect,
-}: Props) {
+export function TeamPage({ members, machines, tasks, online }: Props) {
   // which form is open: the one for somebody new, or a teammate's own
   const [form, setForm] = useState<'new' | string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const ready = machines.filter((m) => m.state === 'ready')
-  const online = members.filter((m) => m.presence !== 'offline').length
-  const canAdd = hubOnline === true && ready.length > 0
+  const canAdd = online === true && ready.length > 0
 
   const run = (action: () => Promise<unknown>) => {
     setError(null)
@@ -49,37 +34,35 @@ export function TeamPanel({
   }
 
   return (
-    <section className="team" aria-label="Team">
-      <h2 className="team-head">
-        Team
-        {members.length > 0 && (
-          <span className="team-count">
-            {online} of {members.length} online
-          </span>
-        )}
-        <span className="team-head-end">
-          {selected && (
-            <button
-              type="button"
-              className="team-clear"
-              onClick={() => onSelect(null)}
-            >
-              Show all
-            </button>
-          )}
-          {canAdd && members.length > 0 && form !== 'new' && (
-            <button
-              type="button"
-              className="icon-btn team-add"
-              aria-label="Add a teammate"
-              title="Add a teammate"
-              onClick={() => setForm('new')}
-            >
-              <PlusIcon size={14} />
-            </button>
-          )}
-        </span>
-      </h2>
+    <main className="machines team-page">
+      <header className="machines-head">
+        <div>
+          <h1 className="machines-title">Team</h1>
+          <p className="machines-desc">
+            Who does the work. A teammate is a Claude running on one of your
+            machines; give it a task and it starts.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn--primary"
+          disabled={!canAdd || form === 'new'}
+          onClick={() => {
+            setError(null)
+            setForm('new')
+          }}
+        >
+          <PlusIcon size={14} />
+          Add teammate
+        </button>
+      </header>
+
+      {online === false && (
+        <p className="machines-note is-warning">
+          The hub is not running, so the team cannot be reached. Start it
+          with <code>npm run dev</code> in the project folder.
+        </p>
+      )}
 
       {form === 'new' && (
         <MemberForm
@@ -89,42 +72,23 @@ export function TeamPanel({
         />
       )}
 
-      {members.length === 0 && form !== 'new' && hubOnline !== null && (
-        <div className="team-empty">
-          {hubOnline === false ? (
-            <p>The hub is not running, so the team cannot be reached.</p>
-          ) : ready.length === 0 ? (
-            <>
-              <p>
-                A teammate is a Claude running on one of your machines. Set
-                a machine up first.
-              </p>
-              <a className="btn btn--secondary" href="#/machines">
-                Go to Machines
-              </a>
-            </>
+      {online && members.length === 0 && form !== 'new' && (
+        <div className="machines-empty">
+          <p>Nobody yet.</p>
+          {ready.length === 0 ? (
+            <p>
+              A teammate runs on one of your machines, so set a machine up
+              first: <a href="#/machines">go to Machines</a>.
+            </p>
           ) : (
-            <>
-              <p>
-                Nobody yet. A teammate is a Claude running on one of your
-                machines.
-              </p>
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={() => setForm('new')}
-              >
-                <PlusIcon size={14} />
-                Add a teammate
-              </button>
-            </>
+            <p>Add a teammate, then give it a task.</p>
           )}
         </div>
       )}
 
       {error && <p className="form-error team-error">{error}</p>}
 
-      <ul className="team-list">
+      <ul className="teammate-list">
         {members.map((member) => {
           if (form === member.id) {
             return (
@@ -144,43 +108,26 @@ export function TeamPanel({
           const load = tasks.filter(
             (t) => t.assigneeId === member.id && t.status !== 'done',
           ).length
-          const active = member.id === selected
           return (
-            <li key={member.id} className="member-row">
-              <button
-                type="button"
-                className={`member is-${member.presence}${
-                  active ? ' is-active' : ''
-                }`}
-                aria-pressed={active}
-                onClick={() => onSelect(active ? null : member.id)}
-              >
-                <Avatar member={member} size="lg" presence />
-                <span className="member-main">
-                  <span className="member-name">
-                    {member.name}
-                    <span className="member-model">{member.modelLabel}</span>
-                  </span>
-                  <span className="member-line">{member.machineName}</span>
-                  {member.problem ? (
-                    <span className="member-line is-problem">
-                      {member.problem}
-                    </span>
-                  ) : (
-                    <span className="member-line">{member.status}</span>
-                  )}
-                </span>
-                <span
-                  className={`member-load${load === 0 ? ' is-zero' : ''}`}
-                  title={`${load} open in this project`}
-                >
-                  {load}
-                </span>
-              </button>
-
+            <li key={member.id} className={`teammate is-${member.presence}`}>
+              <Avatar member={member} size="lg" presence />
+              <div className="teammate-main">
+                <div className="teammate-name">
+                  {member.name}
+                  <span className="teammate-model">{member.modelLabel}</span>
+                </div>
+                <div className="teammate-line">{member.machineName}</div>
+                {member.problem ? (
+                  <div className="teammate-line is-problem">{member.problem}</div>
+                ) : (
+                  <div className="teammate-line">{member.status}</div>
+                )}
+              </div>
+              <span className={`teammate-load${load === 0 ? ' is-zero' : ''}`}>
+                {load === 0 ? 'No open tasks' : `${load} open ${load === 1 ? 'task' : 'tasks'}`}
+              </span>
               <Dropdown
                 align="right"
-                className="member-more"
                 label="Teammate"
                 hideLabel
                 trigger={(props) => (
@@ -235,7 +182,7 @@ export function TeamPanel({
           )
         })}
       </ul>
-    </section>
+    </main>
   )
 }
 

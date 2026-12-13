@@ -33,7 +33,8 @@ type Props = {
  * A control and the menu it opens.
  *
  * The menu closes on a click anywhere else, on Escape, and when an item calls
- * `close`. It opens upward when there is no room under the control. Arrow
+ * `close`. It opens upward when there is no room under the control, and
+ * moves sideways rather than run off the side of the screen. Arrow
  * keys walk the items; opening puts focus on the one already chosen.
  */
 export function Dropdown({
@@ -46,6 +47,8 @@ export function Dropdown({
 }: Props) {
   const [open, setOpen] = useState(false)
   const [up, setUp] = useState(false)
+  // how far it moves sideways to stay on screen, on a narrow one
+  const [shift, setShift] = useState(0)
   const anchor = useRef<HTMLDivElement | null>(null)
   const menu = useRef<HTMLDivElement | null>(null)
   const { mounted, shown } = usePresence(open)
@@ -80,6 +83,15 @@ export function Dropdown({
     const rect = anchor.current.getBoundingClientRect()
     const room = el.offsetHeight + 16
     setUp(window.innerHeight - rect.bottom < room && rect.top > room)
+    // where it would be unmoved, then what keeps it 8px inside both edges
+    const box = el.getBoundingClientRect()
+    const left = box.left - shift
+    const right = box.right - shift
+    const edge = 8
+    const width = document.documentElement.clientWidth
+    if (right > width - edge) setShift(Math.max(edge - left, width - edge - right))
+    else if (left < edge) setShift(edge - left)
+    else setShift(0)
     const first =
       el.querySelector<HTMLElement>('[aria-checked="true"]') ??
       el.querySelector<HTMLElement>('[role^="menuitem"]')
@@ -110,6 +122,7 @@ export function Dropdown({
           className={`menu is-${align}${up ? ' is-up' : ''}${
             shown ? ' is-shown' : ''
           }`}
+          style={{ translate: shift ? `${Math.round(shift)}px 0` : undefined }}
           role="menu"
           aria-label={label}
           onKeyDown={onKeyDown}
