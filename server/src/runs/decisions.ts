@@ -1,4 +1,4 @@
-import { mergePull } from "../services/github.ts";
+import { githubToken, mergePull } from "../services/github.ts";
 import { findMachine } from "../store.ts";
 import type { ProjectRepo, Task } from "../types.ts";
 import { log } from "./log.ts";
@@ -14,7 +14,7 @@ import { wake } from "./wake.ts";
 export async function accept(task: Task) {
   for (const pull of task.pulls) {
     if (pull.merged) continue;
-    await mergePull(pull.repo, pull.number);
+    await mergePull(pull.repo, pull.number, githubToken(task.projectId));
     pull.merged = true;
     log(task, "hub", `Merged ${pull.url}`);
     touch(task);

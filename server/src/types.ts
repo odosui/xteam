@@ -148,6 +148,8 @@ export interface Project {
   name: string;
   description: string;
   repos: ProjectRepo[];
+  /** Whose GitHub token the project has, if it has one. The token stays in the hub. */
+  githubLogin?: string | null;
   /** The number the next task takes. */
   nextNumber: number;
   addedAt: string;
@@ -159,6 +161,11 @@ export interface NewProject {
   description?: string;
   /** Each `owner/name`, or a GitHub address; a base branch may follow a `#`. */
   repos?: string[];
+  /**
+   * A fine-grained GitHub token for its repositories; null to take its token
+   * away, left out to keep it as it is.
+   */
+  githubToken?: string | null;
 }
 
 export type Priority = "high" | "medium" | "low";
@@ -253,16 +260,10 @@ export interface LogEntry {
   text: string;
 }
 
-export interface GitHubStatus {
-  connected: boolean;
-  login: string | null;
-}
-
 export type HubEvent =
   | { type: "machines"; machines: Machine[] }
   | { type: "machine"; machine: Machine }
   | { type: "removed"; id: string }
   | { type: "members"; members: Member[] }
   | { type: "projects"; projects: Project[] }
-  | { type: "tasks"; tasks: Task[] }
-  | { type: "github"; github: GitHubStatus };
+  | { type: "tasks"; tasks: Task[] };

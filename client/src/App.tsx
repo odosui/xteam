@@ -47,7 +47,7 @@ type WorkspaceProps = {
 
 function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
   const route = useRoute()
-  const { machines, members: hubMembers, projects, tasks, github, online } = useHub()
+  const { machines, members: hubMembers, projects, tasks, online } = useHub()
   const members = useMemo(
     () => teammates(hubMembers, machines, tasks),
     [hubMembers, machines, tasks],
@@ -106,7 +106,6 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
         // nothing yet, or something new: the form has the page to itself
         <main className="page page--solo">
           <ProjectForm
-            github={github}
             onClose={projects.length > 0 ? () => setForm(null) : undefined}
             onSaved={(saved) => openProject(saved.id)}
           />
@@ -118,7 +117,6 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
             <main className="tasks">
               <ProjectForm
                 existing={project}
-                github={github}
                 onClose={() => setForm(null)}
                 onSaved={() => setForm(null)}
               />

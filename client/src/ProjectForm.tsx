@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { CheckCircleFillIcon, LinkExternalIcon } from '@primer/octicons-react'
-import { type GitHubStatus, type Project, hub } from './api'
+import { type Project, hub } from './api'
 
 type Props = {
   /** The project being changed; none, for a new one. */
   existing?: Project
-  github: GitHubStatus
   /** Left out when there is nowhere to go back to. */
   onClose?: () => void
   onSaved: (project: Project) => void
@@ -16,12 +15,14 @@ type Props = {
  * about. An agent given one of its tasks finds all of them checked out side
  * by side.
  */
-export function ProjectForm({ existing, github, onClose, onSaved }: Props) {
+export function ProjectForm({ existing, onClose, onSaved }: Props) {
   const [name, setName] = useState(existing?.name ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
   const [repos, setRepos] = useState(
     existing?.repos.map((r) => `${r.repo}#${r.base}`).join('\n') ?? '',
   )
+  // what is typed for a token: null while the project keeps the one it has
+  const [token, setToken] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -33,6 +34,7 @@ export function ProjectForm({ existing, github, onClose, onSaved }: Props) {
       name,
       description,
       repos: repos.split('\n').map((line) => line.trim()).filter(Boolean),
+      ...(token?.trim() ? { githubToken: token.trim() } : {}),
     }
     try {
       onSaved(
@@ -100,6 +102,8 @@ export function ProjectForm({ existing, github, onClose, onSaved }: Props) {
           />
         </label>
 
+        <GitHubAccess existing={existing} token={token} onToken={setToken} />
+
         {error && <p className="form-error">{error}</p>}
 
         <div className="project-form-actions">
@@ -113,57 +117,75 @@ export function ProjectForm({ existing, github, onClose, onSaved }: Props) {
           )}
         </div>
       </form>
-
-      <GitHubConnection github={github} />
     </div>
   )
 }
 
 /**
- * The one GitHub token the hub works with. It belongs to the hub, not to a
- * project, and is shown here because this is where it first matters.
+ * The project's own GitHub token, made for only its repositories. Typed in
+ * here, it goes with the rest of the form, and the repositories are looked
+ * up with it; the hub keeps it and never shows it again.
  */
-function GitHubConnection({ github }: { github: GitHubStatus }) {
-  const [token, setToken] = useState('')
-  const [sending, setSending] = useState(false)
+function GitHubAccess({
+  existing,
+  token,
+  onToken,
+}: {
+  existing?: Project
+  token: string | null
+  /** What is typed; null to send nothing and keep the token there is. */
+  onToken: (token: string | null) => void
+}) {
   const [error, setError] = useState<string | null>(null)
+  const [removing, setRemoving] = useState(false)
+  const connected = existing?.githubLogin != null
 
-  const run = (action: () => Promise<unknown>) => {
-    setSending(true)
+  const remove = () => {
+    if (!existing) return
+    const sure = window.confirm(
+      `Forget the GitHub token of ${existing.name}? Agents can go on working, but nothing of this project is pushed until it has a token again.`,
+    )
+    if (!sure) return
+    setRemoving(true)
     setError(null)
-    action()
-      .then(() => setToken(''))
+    hub
+      .updateProject(existing.id, { githubToken: null })
       .catch((failure: Error) => setError(failure.message))
-      .finally(() => setSending(false))
+      .finally(() => setRemoving(false))
   }
 
   return (
     <section className="github">
       <h2 className="github-title">GitHub access</h2>
-      {github.connected ? (
+      {connected && token === null ? (
         <p className="github-state">
           <CheckCircleFillIcon size={14} className="github-ok" />
-          Connected as <b>{github.login}</b>.
+          {existing.githubLogin ? (
+            <>
+              Connected as <b>{existing.githubLogin}</b>.
+            </>
+          ) : (
+            'Connected.'
+          )}
+          <button type="button" className="link" onClick={() => onToken('')}>
+            Replace
+          </button>
           <button
             type="button"
             className="link"
-            disabled={sending}
-            onClick={() => {
-              const sure = window.confirm(
-                'Forget the GitHub token? Agents can go on working, but nothing is pushed until there is a token again.',
-              )
-              if (sure) run(() => hub.disconnectGitHub())
-            }}
+            disabled={removing}
+            onClick={remove}
           >
-            Disconnect
+            Remove
           </button>
         </p>
       ) : (
         <>
           <p className="github-text">
             To read private repositories, push branches and open pull
-            requests, the hub needs a GitHub token. It stays on this computer
-            and is never given to an agent: agents commit, the hub pushes.
+            requests, the hub needs a GitHub token for this project. It stays
+            on this computer and is never given to an agent: agents commit,
+            the hub pushes.
           </p>
           <ol className="github-steps">
             <li>
@@ -175,38 +197,34 @@ function GitHubConnection({ github }: { github: GitHubStatus }) {
                 Create a fine-grained token
                 <LinkExternalIcon size={12} />
               </a>{' '}
-              for only the repositories above.
+              for only this project's repositories.
             </li>
             <li>
               Under repository permissions, set <b>Contents</b> and{' '}
               <b>Pull requests</b> to <b>Read and write</b>.
             </li>
-            <li>Paste it here.</li>
+            <li>Paste it here. It is checked when you save.</li>
           </ol>
-          <form
-            className="github-row"
-            onSubmit={(event) => {
-              event.preventDefault()
-              run(() => hub.connectGitHub(token.trim()))
-            }}
-          >
+          <div className="github-row">
             <input
               className="input"
               type="password"
-              value={token}
+              value={token ?? ''}
               autoComplete="off"
               placeholder="github_pat_…"
               aria-label="GitHub token"
-              onInput={(event) => setToken(event.currentTarget.value)}
+              onInput={(event) => onToken(event.currentTarget.value)}
             />
-            <button
-              type="submit"
-              className="btn btn--secondary"
-              disabled={sending || !token.trim()}
-            >
-              {sending ? 'Checking…' : 'Connect'}
-            </button>
-          </form>
+            {connected && (
+              <button
+                type="button"
+                className="btn btn--quiet"
+                onClick={() => onToken(null)}
+              >
+                Keep the current one
+              </button>
+            )}
+          </div>
         </>
       )}
       {error && <p className="form-error">{error}</p>}

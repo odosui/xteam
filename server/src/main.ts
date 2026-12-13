@@ -9,9 +9,9 @@ import { accountsExist, ensureUser, routeSession, signedIn } from "./auth.ts";
 import { Refusal, body, send } from "./utils/http.ts";
 import { hasClient, serveClient } from "./utils/static.ts";
 import { cancelLogin, startLogin, submitCode } from "./login.ts";
-import { githubStatus } from "./services/github.ts";
+import { syncTokens } from "./services/github.ts";
 import { MODELS, checkMember, createMember } from "./members.ts";
-import { routeGitHub, routeProjects, routeTasks } from "./routes.ts";
+import { routeProjects, routeTasks } from "./routes.ts";
 import { resumeRuns } from "./runs/start.ts";
 import { wake } from "./runs/wake.ts";
 import { checkMachine, runSetup, storeToken } from "./setup.ts";
@@ -28,6 +28,7 @@ import {
   findMember,
   freshSteps,
   membersChanged,
+  projectsChanged,
   removeMachine,
   removeMember,
   subscribe,
@@ -273,7 +274,6 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     write({ type: "members", members: allMembers() });
     write({ type: "projects", projects: allProjects() });
     write({ type: "tasks", tasks: allTasks() });
-    write({ type: "github", github: githubStatus() });
     const stop = subscribe(write);
     const beat = setInterval(() => res.write(": still here\n\n"), 20_000);
     req.on("close", () => {
@@ -287,7 +287,6 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (resource === "projects") return routeProjects(req, res, method, id);
   if (resource === "tasks")
     return routeTasks(req, res, method, id, action, sub);
-  if (resource === "github") return routeGitHub(req, res, method);
   if (resource !== "machines") throw new Refusal(404, "Not found.");
 
   if (!id) {
@@ -417,6 +416,9 @@ if (reachable && !accountsExist()) {
   );
   process.exit(1);
 }
+
+// each project says whose GitHub token it has
+if (syncTokens(allProjects())) projectsChanged();
 
 server.listen(PORT, LISTEN, () => {
   console.log(

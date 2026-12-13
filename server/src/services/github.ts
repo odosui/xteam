@@ -1,34 +1,62 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Refusal } from "../utils/http.ts";
-import { HOME, broadcast } from "../store.ts";
-import type { GitHubStatus } from "../types.ts";
+import { HOME } from "../store.ts";
 
 // GITHUB
 //
-// The hub holds one personal token, and is the only thing that does: it
-// asks GitHub about repositories, pushes branches (from the clean copies on
-// a machine — see remote/task-push.sh) and opens and merges pull requests.
-// No agent is ever given it.
+// Each project has its own personal token, made for only its repositories,
+// and the hub is the only thing that holds them: it asks GitHub about
+// repositories, pushes branches (from the clean copies on a machine — see
+// remote/task-push.sh) and opens and merges pull requests. No agent is ever
+// given one.
 //
-// It is kept in a file only this user can read. It is never sent to a UI.
+// They are kept in a file only this user can read, by project. A project
+// itself knows only whose token it has; no token is ever sent to a UI.
 
 const FILE = join(HOME, "github.json");
 
-let saved: { token: string; login: string } | null = (() => {
+type Saved = { token: string; login: string };
+
+/** Each project's token, by the project's id. */
+let saved: Record<string, Saved> = (() => {
   try {
     return JSON.parse(readFileSync(FILE, "utf8"));
   } catch {
-    return null;
+    return {};
   }
 })();
 
-export const githubToken = () => saved?.token ?? null;
+const save = () =>
+  writeFileSync(FILE, JSON.stringify(saved), { mode: 0o600 });
 
-export const githubStatus = (): GitHubStatus => ({
-  connected: saved !== null,
-  login: saved?.login ?? null,
-});
+/**
+ * Make each project say whose token it has, from the tokens themselves.
+ * Tokens from when one served every project go to each project there is,
+ * until it is given one of its own. Says whether any project changed.
+ */
+export function syncTokens(
+  projects: { id: string; githubLogin?: string | null }[],
+) {
+  const old = saved as unknown as Partial<Saved>;
+  if (typeof old.token === "string") {
+    const shared = { token: old.token, login: old.login ?? "" };
+    saved = Object.fromEntries(projects.map((p) => [p.id, shared]));
+    save();
+  }
+  let changed = false;
+  for (const project of projects) {
+    const login = saved[project.id]?.login ?? null;
+    if ((project.githubLogin ?? null) !== login) {
+      project.githubLogin = login;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+export const githubToken = (projectId: string) =>
+  saved[projectId]?.token ?? null;
 
 class GitHubError extends Error {
   status: number;
@@ -41,8 +69,8 @@ class GitHubError extends Error {
 async function api<T>(
   method: string,
   path: string,
-  data?: unknown,
-  token: string | null = githubToken(),
+  data: unknown,
+  token: string | null,
 ): Promise<T> {
   let response: Response;
   try {
@@ -79,8 +107,8 @@ async function api<T>(
   return answer as T;
 }
 
-/** Take a token: it is kept only if GitHub knows whose it is. */
-export async function connectGitHub(token: string) {
+/** Whose a token is, if GitHub accepts it at all. */
+export async function checkToken(token: string) {
   if (
     !/^(github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,})$/.test(token)
   ) {
@@ -98,25 +126,26 @@ export async function connectGitHub(token: string) {
         : failure.message,
     );
   }
-  saved = { token, login: user.login };
-  writeFileSync(FILE, JSON.stringify(saved), { mode: 0o600 });
-  broadcast({ type: "github", github: githubStatus() });
+  return user.login;
 }
 
-export function disconnectGitHub() {
-  saved = null;
-  rmSync(FILE, { force: true });
-  broadcast({ type: "github", github: githubStatus() });
+/** A project's token, checked before; or none for it, with null. */
+export function keepToken(projectId: string, token: string | null, login = "") {
+  if (token) saved[projectId] = { token, login };
+  else delete saved[projectId];
+  save();
 }
 
 const repoPath = (repo: string) => `/repos/${repo}`;
 
 /** What a project needs to know about a repository before taking it on. */
-export async function lookUpRepo(repo: string) {
+export async function lookUpRepo(repo: string, token: string | null) {
   try {
     const found = await api<{ full_name: string; default_branch: string }>(
       "GET",
       repoPath(repo),
+      undefined,
+      token,
     );
     return { repo: found.full_name, defaultBranch: found.default_branch };
   } catch (error) {
@@ -124,9 +153,9 @@ export async function lookUpRepo(repo: string) {
     if (failure.status === 404) {
       throw new Refusal(
         400,
-        githubToken()
-          ? `GitHub has no ${repo} that the token can see.`
-          : `GitHub has no public ${repo}. If it is private, connect GitHub first.`,
+        token
+          ? `GitHub has no ${repo} that the project's token can see.`
+          : `GitHub has no public ${repo}. If it is private, give the project a GitHub token.`,
       );
     }
     throw new Refusal(502, failure.message);
@@ -140,17 +169,23 @@ export async function lookUpRepo(repo: string) {
 export async function openPull(
   repo: string,
   pull: { branch: string; base: string; title: string; body: string },
+  token: string | null,
 ) {
   type Pull = { number: number; html_url: string; state: string };
   const owner = repo.split("/")[0];
   const open = await api<Pull[]>(
     "GET",
     `${repoPath(repo)}/pulls?state=open&head=${encodeURIComponent(`${owner}:${pull.branch}`)}`,
+    undefined,
+    token,
   );
   if (open[0]) {
-    await api("PATCH", `${repoPath(repo)}/pulls/${open[0].number}`, {
-      body: pull.body,
-    });
+    await api(
+      "PATCH",
+      `${repoPath(repo)}/pulls/${open[0].number}`,
+      { body: pull.body },
+      token,
+    );
     return { number: open[0].number, url: open[0].html_url };
   }
   const made = await api<Pull>("POST", `${repoPath(repo)}/pulls`, {
@@ -158,15 +193,21 @@ export async function openPull(
     head: pull.branch,
     base: pull.base,
     body: pull.body,
-  });
+  }, token);
   return { number: made.number, url: made.html_url };
 }
 
 /** Merge a pull request, the way its repository likes them merged. */
-export async function mergePull(repo: string, number: number) {
+export async function mergePull(
+  repo: string,
+  number: number,
+  token: string | null,
+) {
   const pull = await api<{ merged: boolean; state: string }>(
     "GET",
     `${repoPath(repo)}/pulls/${number}`,
+    undefined,
+    token,
   );
   if (pull.merged) return;
   if (pull.state !== "open")
@@ -176,7 +217,7 @@ export async function mergePull(repo: string, number: number) {
     allow_squash_merge?: boolean;
     allow_merge_commit?: boolean;
     allow_rebase_merge?: boolean;
-  }>("GET", repoPath(repo));
+  }>("GET", repoPath(repo), undefined, token);
   const method =
     settings.allow_squash_merge !== false
       ? "squash"
@@ -184,9 +225,12 @@ export async function mergePull(repo: string, number: number) {
         ? "merge"
         : "rebase";
   try {
-    await api("PUT", `${repoPath(repo)}/pulls/${number}/merge`, {
-      merge_method: method,
-    });
+    await api(
+      "PUT",
+      `${repoPath(repo)}/pulls/${number}/merge`,
+      { merge_method: method },
+      token,
+    );
   } catch (error) {
     throw new Error(
       `GitHub would not merge #${number} in ${repo}: ${(error as Error).message}`,

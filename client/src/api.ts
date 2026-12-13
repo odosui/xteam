@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import type {
-  GitHubStatus,
   HubEvent,
   LogEntry,
   Machine,
@@ -15,7 +14,6 @@ import type {
 } from '../../server/src/types.ts'
 
 export type {
-  GitHubStatus,
   LogEntry,
   Need,
   NewProject,
@@ -153,7 +151,7 @@ export const hub = {
   checkMember: (id: string) => call('POST', `/members/${id}/check`),
 
   addProject: (project: NewProject) => call<Project>('POST', '/projects', project),
-  updateProject: (id: string, project: NewProject) =>
+  updateProject: (id: string, project: Partial<NewProject>) =>
     call<Project>('PATCH', `/projects/${id}`, project),
   removeProject: (id: string) => call('DELETE', `/projects/${id}`),
 
@@ -170,9 +168,6 @@ export const hub = {
   removeTaskImage: (id: string, imageId: string) =>
     call('DELETE', `/tasks/${id}/images/${imageId}`),
   taskImageUrl: (id: string, imageId: string) => `/api/tasks/${id}/images/${imageId}`,
-
-  connectGitHub: (token: string) => call<GitHubStatus>('POST', '/github', { token }),
-  disconnectGitHub: () => call<GitHubStatus>('DELETE', '/github'),
 }
 
 /**
@@ -185,7 +180,6 @@ export function useHub() {
   const [members, setMembers] = useState<Member[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
-  const [github, setGitHub] = useState<GitHubStatus>({ connected: false, login: null })
   const [online, setOnline] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -206,8 +200,6 @@ export function useHub() {
           setProjects(event.projects)
         } else if (event.type === 'tasks') {
           setTasks(event.tasks)
-        } else if (event.type === 'github') {
-          setGitHub(event.github)
         } else if (event.type === 'machine') {
           setMachines((all) =>
             all.some((m) => m.id === event.machine.id)
@@ -237,7 +229,7 @@ export function useHub() {
     }
   }, [])
 
-  return { machines, members, projects, tasks, github, online }
+  return { machines, members, projects, tasks, online }
 }
 
 /** Which page is open, from the address: `#/machines`, or the tasks. */

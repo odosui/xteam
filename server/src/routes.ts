@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
-  connectGitHub,
-  disconnectGitHub,
-  githubStatus,
+  checkToken,
+  githubToken,
+  keepToken,
   lookUpRepo,
 } from "./services/github.ts";
 import { Refusal, body, send } from "./utils/http.ts";
@@ -42,7 +42,10 @@ const now = () => new Date().toISOString();
  * GitHub's addresses for it, with a branch after a `#` if not the default —
  * checked against GitHub.
  */
-async function repoFrom(text: string): Promise<Omit<ProjectRepo, "dir">> {
+async function repoFrom(
+  text: string,
+  token: string | null,
+): Promise<Omit<ProjectRepo, "dir">> {
   const [address = "", branch] = text.trim().split("#");
   const named =
     /^(?:https?:\/\/github\.com\/|git@github\.com:)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(
@@ -62,7 +65,7 @@ async function repoFrom(text: string): Promise<Omit<ProjectRepo, "dir">> {
   ) {
     throw new Refusal(400, `"${base}" is not a branch name.`);
   }
-  const found = await lookUpRepo(`${named[1]}/${named[2]}`);
+  const found = await lookUpRepo(`${named[1]}/${named[2]}`, token);
   return { repo: found.repo, base: base || found.defaultBranch };
 }
 
@@ -98,6 +101,15 @@ async function projectFields(input: NewProject, existing?: Project) {
   if (others.some((p) => p.key === key))
     throw new Refusal(409, `Another project already uses the key ${key}.`);
 
+  // the token it is given, checked first: the repositories are looked up
+  // with it. Left out, it keeps the one it has.
+  let token = existing ? githubToken(existing.id) : null;
+  let githubLogin = existing?.githubLogin ?? null;
+  if (input.githubToken !== undefined) {
+    token = String(input.githubToken ?? "").trim() || null;
+    githubLogin = token ? await checkToken(token) : null;
+  }
+
   let repos = existing?.repos ?? [];
   if (input.repos !== undefined) {
     if (!Array.isArray(input.repos) || input.repos.length > 12)
@@ -105,7 +117,7 @@ async function projectFields(input: NewProject, existing?: Project) {
     const found = await Promise.all(
       input.repos
         .filter((r) => String(r).trim())
-        .map((r) => repoFrom(String(r))),
+        .map((r) => repoFrom(String(r), token)),
     );
     repos = [];
     for (const repo of found) {
@@ -122,7 +134,7 @@ async function projectFields(input: NewProject, existing?: Project) {
   const description = String(input.description ?? existing?.description ?? "")
     .trim()
     .slice(0, 300);
-  return { name, key, description, repos };
+  return { fields: { name, key, description, repos, githubLogin }, token };
 }
 
 export async function routeProjects(
@@ -134,12 +146,14 @@ export async function routeProjects(
   if (!id) {
     if (method === "GET") return send(res, 200, allProjects());
     if (method === "POST") {
+      const { fields, token } = await projectFields(await body<NewProject>(req));
       const project: Project = {
         id: randomBytes(5).toString("hex"),
-        ...(await projectFields(await body<NewProject>(req))),
+        ...fields,
         nextNumber: 1,
         addedAt: now(),
       };
+      keepToken(project.id, token, fields.githubLogin ?? "");
       addProject(project);
       return send(res, 201, project);
     }
@@ -150,7 +164,10 @@ export async function routeProjects(
   if (!project) throw new Refusal(404, "No such project.");
 
   if (method === "PATCH") {
-    const next = await projectFields(await body<NewProject>(req), project);
+    const { fields: next, token } = await projectFields(
+      await body<NewProject>(req),
+      project,
+    );
     // task numbers already carry the old key
     if (
       next.key !== project.key &&
@@ -161,6 +178,7 @@ export async function routeProjects(
         "The key cannot change once the project has tasks.",
       );
     }
+    keepToken(project.id, token, next.githubLogin ?? "");
     Object.assign(project, next);
     projectsChanged();
     return send(res, 200, project);
@@ -179,6 +197,7 @@ export async function routeProjects(
       removeTask(task.id);
     }
     removeProject(project.id);
+    keepToken(project.id, null);
     return send(res, 200, { ok: true });
   }
   throw new Refusal(405, "Not that way.");
@@ -349,24 +368,4 @@ export async function routeTasks(
       return send(res, 200, task);
   }
   throw new Refusal(404, "Not found.");
-}
-
-// GITHUB
-export async function routeGitHub(
-  req: IncomingMessage,
-  res: ServerResponse,
-  method: string,
-) {
-  if (method === "GET") return send(res, 200, githubStatus());
-  if (method === "POST") {
-    await connectGitHub(
-      String((await body<{ token?: string }>(req)).token ?? "").trim(),
-    );
-    return send(res, 200, githubStatus());
-  }
-  if (method === "DELETE") {
-    disconnectGitHub();
-    return send(res, 200, githubStatus());
-  }
-  throw new Refusal(405, "Not that way.");
 }

@@ -45,7 +45,7 @@ export async function onMachine(
       .join("\n"),
     ...options.vars,
   };
-  const token = options.token ? githubToken() : null;
+  const token = options.token ? githubToken(task.projectId) : null;
   if (token) vars.XTEAM_GH_TOKEN = token;
   const head = Object.entries(vars)
     .map(([key, value]) => `export ${key}=${quote(value)}`)

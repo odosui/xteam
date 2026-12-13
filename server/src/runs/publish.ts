@@ -23,10 +23,11 @@ export async function publish(task: Task) {
   if (!project || repos.length === 0) return;
   if (!machine)
     return touch(task, { error: "The commits are on a machine that is gone." });
-  if (!githubToken()) {
+  const token = githubToken(project.id);
+  if (!token) {
     return touch(task, {
       error:
-        "The commits are not on GitHub: connect GitHub in the project settings, then push.",
+        "The commits are not on GitHub: give the project a GitHub token in its settings, then push.",
     });
   }
 
@@ -53,7 +54,7 @@ export async function publish(task: Task) {
         base: repo.base,
         title: task.title,
         body: `${task.summary ?? ""}\n\n---\n${task.id}${member ? ` · ${member.name}` : ""} · opened by xteam`,
-      });
+      }, token);
       const known = task.pulls.find((p) => p.repo === repo.repo);
       if (known) Object.assign(known, { ...pull, merged: false });
       else task.pulls.push({ repo: repo.repo, ...pull, merged: false });
