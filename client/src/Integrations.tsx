@@ -48,8 +48,7 @@ export function Integrations({ project, integrations, members }: Props) {
   const kindOf = (kind: string) => kinds.find((k) => k.kind === kind)
 
   return (
-    <section className="github integrations">
-      <h2 className="github-title">Integrations</h2>
+    <section className="integrations">
       <p className="github-text">
         Services that add tasks to this project by themselves. Their tokens
         stay in the hub, like the GitHub one.
