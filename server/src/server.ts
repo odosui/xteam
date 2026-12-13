@@ -55,13 +55,26 @@ function guard(req: IncomingMessage) {
   }
 }
 
-/** /api/events: everything, as it changes. */
+/** How often the stream says it is still there; the page expects as much. */
+const BEAT_MS = 15_000;
+
+/**
+ * /api/events: everything, as it changes.
+ *
+ * Whatever sits between the hub and a browser (nginx, a CDN, a phone
+ * carrier's proxy) may hold a response back until it has enough of it, or
+ * compress it; for a stream that never ends, that means a page that never
+ * hears of a change. The headers ask every one of them not to.
+ */
 function streamEvents(req: IncomingMessage, res: ServerResponse) {
   res.writeHead(200, {
     "content-type": "text/event-stream",
-    "cache-control": "no-store",
+    "cache-control": "no-cache, no-store, no-transform",
     connection: "keep-alive",
+    // nginx: pass this response on as it comes, whatever proxy_buffering says
+    "x-accel-buffering": "no",
   });
+  res.flushHeaders();
   const write = (event: HubEvent) =>
     res.write(`data: ${JSON.stringify(event)}\n\n`);
   write({ type: "machines", machines: allMachines() });
@@ -70,7 +83,13 @@ function streamEvents(req: IncomingMessage, res: ServerResponse) {
   write({ type: "tasks", tasks: allTasks() });
   write({ type: "integrations", integrations: allIntegrations() });
   const stop = subscribe(write);
-  const beat = setInterval(() => res.write(": still here\n\n"), 20_000);
+  // a beat the page can hear (a comment line never reaches it), so that a
+  // stream gone quiet without closing (a phone that slept, a proxy that
+  // dropped it) is noticed and opened again. See useHub in the client.
+  const beat = setInterval(
+    () => res.write("event: beat\ndata: \n\n"),
+    BEAT_MS,
+  );
   req.on("close", () => {
     stop();
     clearInterval(beat);

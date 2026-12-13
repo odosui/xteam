@@ -202,10 +202,19 @@ export function useHub() {
     let source: EventSource | null = null
     let retry: ReturnType<typeof setTimeout> | undefined
     let stopped = false
+    // when the stream last said anything, a beat included
+    let heard = Date.now()
 
     const connect = () => {
+      clearTimeout(retry)
+      source?.close()
+      heard = Date.now()
       source = new EventSource('/api/events')
+      source.addEventListener('beat', () => {
+        heard = Date.now()
+      })
       source.onmessage = (message) => {
+        heard = Date.now()
         const event = JSON.parse(message.data) as HubEvent
         setOnline(true)
         if (event.type === 'machines') {
@@ -240,9 +249,36 @@ export function useHub() {
     }
     connect()
 
+    // A stream can also stop without failing: a phone puts the page to sleep
+    // or changes networks, a proxy lets go of it, the page comes back from
+    // the browser's back-forward cache. It still looks open, and the page
+    // goes on showing what was true when it last heard. The hub beats every
+    // 15 seconds (server.ts), so a stream quiet for longer than that is
+    // opened again: checked now and then, and whenever the page is back.
+    const QUIET_MS = 40_000
+    const BACK_MS = 20_000
+    const reopenIfQuiet = (after: number) => {
+      if (!stopped && Date.now() - heard > after) connect()
+    }
+    const watch = setInterval(() => reopenIfQuiet(QUIET_MS), 5_000)
+    const onBack = () => {
+      if (document.visibilityState === 'visible') reopenIfQuiet(BACK_MS)
+    }
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) connect()
+    }
+    const onOnline = () => connect()
+    document.addEventListener('visibilitychange', onBack)
+    window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('online', onOnline)
+
     return () => {
       stopped = true
       clearTimeout(retry)
+      clearInterval(watch)
+      document.removeEventListener('visibilitychange', onBack)
+      window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('online', onOnline)
       source?.close()
     }
   }, [])
