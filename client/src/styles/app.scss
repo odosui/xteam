@@ -27,6 +27,17 @@ body {
 
 html {
   scroll-behavior: smooth;
+  // keep phones from inflating text on rotate, which reflows the page
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+// nothing should push the page sideways on a narrow screen; `clip` rather
+// than `hidden` so no new scroll container is made and sticky still works
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
