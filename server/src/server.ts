@@ -7,6 +7,8 @@ import { accountsExist, routeSession, signedIn } from "./auth.ts";
 import { LOCAL, ORIGIN } from "./config.ts";
 import { Refusal, send } from "./http/core.ts";
 import { hasClient, serveClient } from "./http/ui.ts";
+import { routeIntegrations } from "./integrations/routes.ts";
+import { allIntegrations } from "./integrations/store.ts";
 import { routeMachines } from "./machines/routes.ts";
 import { routeMembers } from "./members/routes.ts";
 import { routeProjects } from "./projects/routes.ts";
@@ -66,6 +68,7 @@ function streamEvents(req: IncomingMessage, res: ServerResponse) {
   write({ type: "members", members: allMembers() });
   write({ type: "projects", projects: allProjects() });
   write({ type: "tasks", tasks: allTasks() });
+  write({ type: "integrations", integrations: allIntegrations() });
   const stop = subscribe(write);
   const beat = setInterval(() => res.write(": still here\n\n"), 20_000);
   req.on("close", () => {
@@ -97,6 +100,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (resource === "projects") return routeProjects(req, res, method, id);
   if (resource === "tasks")
     return routeTasks(req, res, method, id, action, sub);
+  if (resource === "integrations")
+    return routeIntegrations(req, res, method, id, action);
   throw new Refusal(404, "Not found.");
 }
 

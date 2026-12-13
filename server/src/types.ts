@@ -240,9 +240,93 @@ export interface Task {
   runs: number;
   /** How much of the current run's transcript the hub has read. */
   offset: number;
+  /** Where it came from, when an integration made it rather than a person. */
+  source?: TaskSource | null;
   startedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** What an integration made a task from: a Rollbar item, say. */
+export interface TaskSource {
+  integrationId: string;
+  kind: IntegrationKind;
+  /** The thing's own id in the other service, unique within the integration. */
+  ref: string;
+  /** How the other service names it, briefly: `Rollbar #42`. */
+  label: string;
+  /** Where to see it there, if the hub knows. */
+  url: string | null;
+}
+
+// INTEGRATIONS
+//
+// Other services a project hears from. Each kind of integration is
+// described by the hub (see server/src/integrations): what it asks for, and
+// how it turns what it finds into tasks. The UI only draws the fields it is
+// told about, so a new kind needs no change to the UI.
+
+export type IntegrationKind = "rollbar";
+
+/** One thing a kind of integration asks for. */
+export interface IntegrationField {
+  key: string;
+  label: string;
+  /** A secret is never sent back to a UI: it can only be replaced. */
+  type: "text" | "secret" | "select";
+  required?: boolean;
+  placeholder?: string;
+  hint?: string;
+  /** The choices of a `select`. */
+  options?: { value: string; label: string }[];
+  /** What it is when nothing is given. */
+  default?: string;
+}
+
+/** A kind of integration, as the UI needs to know it. */
+export interface IntegrationKindInfo {
+  kind: IntegrationKind;
+  name: string;
+  /** What it does, in a sentence. */
+  description: string;
+  fields: IntegrationField[];
+}
+
+export interface Integration {
+  id: string;
+  projectId: string;
+  kind: IntegrationKind;
+  /** Its fields that are not secrets, by key. */
+  settings: Record<string, string>;
+  /** The keys of the secret fields it has been given. */
+  secrets: string[];
+  /** Whether it is looking for new things. */
+  enabled: boolean;
+  /** Who the tasks it makes are given to; nobody, to wait for you. */
+  assigneeId: string | null;
+  /** True while it is looking. */
+  syncing: boolean;
+  /** Why it last failed to look, if it did. */
+  error: string | null;
+  /** When it last looked and succeeded. */
+  syncedAt: string | null;
+  /** How many tasks it has made. */
+  made: number;
+  /** Only what first appears after this becomes a task. */
+  since: string;
+  addedAt: string;
+}
+
+export interface NewIntegration {
+  projectId: string;
+  kind: IntegrationKind;
+  /**
+   * Its fields, by key. A secret left out or empty keeps the one it has;
+   * any other field left out keeps its value.
+   */
+  settings?: Record<string, string>;
+  enabled?: boolean;
+  assigneeId?: string | null;
 }
 
 export interface NewTask {
@@ -266,4 +350,5 @@ export type HubEvent =
   | { type: "removed"; id: string }
   | { type: "members"; members: Member[] }
   | { type: "projects"; projects: Project[] }
-  | { type: "tasks"; tasks: Task[] };
+  | { type: "tasks"; tasks: Task[] }
+  | { type: "integrations"; integrations: Integration[] };

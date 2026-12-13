@@ -50,6 +50,21 @@ export function TaskDetail({ task, project, assignee }: Props) {
     <div className="task-detail">
       <Description task={task} project={project} />
 
+      {task.source && (
+        <p className="task-source">
+          Made by an integration from{' '}
+          {task.source.url ? (
+            <a href={task.source.url} target="_blank" rel="noreferrer">
+              {task.source.label}
+              <LinkExternalIcon size={12} />
+            </a>
+          ) : (
+            <b>{task.source.label}</b>
+          )}
+          .
+        </p>
+      )}
+
       {task.status === 'working' && (
         <div className="task-state">
           <p className="task-state-line">

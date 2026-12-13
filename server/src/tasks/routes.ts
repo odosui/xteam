@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Refusal, body, send } from "../http/core.ts";
 import { accept, cleanUp, sendBack, stop } from "../runs/decisions.ts";
@@ -6,15 +5,14 @@ import { readLog } from "../runs/log.ts";
 import { publish } from "../runs/publish.ts";
 import { wake } from "../runs/wake.ts";
 import {
-  addTask,
   allTasks,
   findProject,
   findTask,
-  projectsChanged,
   removeTask,
   tasksChanged,
 } from "../store.ts";
-import type { NewTask, Task } from "../types.ts";
+import type { NewTask } from "../types.ts";
+import { createTask } from "./create.ts";
 import { taskFields } from "./fields.ts";
 import { routeImages } from "./images.ts";
 
@@ -38,36 +36,7 @@ export async function routeTasks(
       const input = await body<NewTask>(req);
       const project = findProject(String(input.projectId));
       if (!project) throw new Refusal(400, "No such project.");
-      const number = project.nextNumber++;
-      projectsChanged();
-      const task: Task = {
-        id: `${project.key}-${number}`,
-        uid: `${project.key.toLowerCase()}-${number}-${randomBytes(3).toString("hex")}`,
-        projectId: project.id,
-        ...taskFields(input),
-        images: [],
-        status: "todo",
-        need: null,
-        note: null,
-        summary: null,
-        error: null,
-        notice: null,
-        reply: null,
-        sessionId: null,
-        machineId: null,
-        branch: null,
-        pushed: {},
-        heads: {},
-        unpushed: [],
-        pulls: [],
-        runs: 0,
-        offset: 0,
-        startedAt: null,
-        createdAt: now(),
-        updatedAt: now(),
-      };
-      addTask(task);
-      wake();
+      const task = createTask(project, input);
       return send(res, 201, task);
     }
     throw new Refusal(405, "Not that way.");

@@ -30,3 +30,6 @@ export const CLIENT_DIR = resolve(
 
 export const WAKE_MS = Number(process.env.XTEAM_WAKE_SECONDS ?? 60) * 1000;
 export const RUN_SECONDS = Number(process.env.XTEAM_RUN_MINUTES ?? 60) * 60;
+/** How often integrations look for new things. */
+export const SYNC_MS =
+  Math.max(1, Number(process.env.XTEAM_SYNC_MINUTES) || 30) * 60_000;

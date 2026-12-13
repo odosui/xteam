@@ -8,6 +8,7 @@ import {
   ORIGIN,
   PORT,
 } from "./config.ts";
+import { startIntegrations } from "./integrations/sync.ts";
 import { checkMachine } from "./machines/setup.ts";
 import { checkMember } from "./members/members.ts";
 import { resumeRuns } from "./runs/start.ts";
@@ -66,4 +67,5 @@ server.listen(PORT, LISTEN, () => {
   }
 
   resumeRuns();
+  startIntegrations();
 });
