@@ -8,6 +8,10 @@ $SUDO docker rm -f "$name" >/dev/null 2>&1 || true
 $SUDO rm -f "$task/out/exit" "$task/out/stream.jsonl" "$task/out/stderr.log"
 # put there by task-images; made here too, for a mount needs something to mount
 $SUDO mkdir -p "$task/images"
+# where the agent leaves pictures for the review (see task-shots); kept from
+# run to run, like the workspace
+$SUDO mkdir -p "$task/shots"
+$SUDO chown 1000:1000 "$task/shots"
 
 # written here rather than in task-prepare: what it says depends on what
 # preparing found
@@ -22,7 +26,7 @@ $SUDO docker run -d --name "$name" --label xteam.role=task \
   -e XTEAM_TIMEOUT="${XTEAM_TIMEOUT:-3600}" \
   --cap-drop ALL --security-opt no-new-privileges --pids-limit 2048 \
   -v "$task/work:/work" -v "$task/out:/out" -v "$task/claude:/home/agent/.claude" \
-  -v "$task/images:/images:ro" \
+  -v "$task/images:/images:ro" -v "$task/shots:/shots" \
   -w /work "$image" sh -c '
     timeout "$XTEAM_TIMEOUT" claude -p "$(cat /out/prompt.txt)" \
       --model "$XTEAM_MODEL" --output-format stream-json --verbose \

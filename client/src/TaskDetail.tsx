@@ -115,7 +115,7 @@ export function TaskDetail({ task, project, assignee }: Props) {
             <p className="task-problem">{task.error}</p>
           )}
           {task.summary && !(asked && task.need === 'failed') && (
-            <Markdown text={task.summary} />
+            <Shots task={task} summary={task.summary} />
           )}
         </div>
       )}
@@ -480,5 +480,35 @@ function History({ task }: { task: Task }) {
       ))}
       <div ref={end} />
     </div>
+  )
+}
+
+/**
+ * What the agent said, with the pictures it left in /shots: where it put
+ * them, and any it did not put anywhere after.
+ */
+function Shots({ task, summary }: { task: Task; summary: string }) {
+  const at = (src: string) => task.shots.find((s) => `/shots/${s.name}` === src)
+  const shown = new Set(
+    Array.from(summary.matchAll(/!\[[^\]]*\]\(\s*<?([^\s)>]+)/g), (m) => at(m[1]!)?.id),
+  )
+  const rest = task.shots.filter((s) => !shown.has(s.id))
+  return (
+    <>
+      <Markdown
+        text={summary}
+        picture={(src) => {
+          const shot = at(src)
+          return shot && hub.taskShotUrl(task.id, shot.id)
+        }}
+      />
+      <Thumbs
+        items={rest.map((shot) => ({
+          key: shot.id,
+          src: hub.taskShotUrl(task.id, shot.id),
+          name: shot.name,
+        }))}
+      />
+    </>
   )
 }

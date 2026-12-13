@@ -180,8 +180,11 @@ mkdirSync(IMAGES, { recursive: true, mode: 0o700 });
 
 let projects = read<Project>(PROJECTS_FILE);
 let tasks = read<Task>(TASKS_FILE);
-// tasks from before there were pictures
-for (const task of tasks) task.images ??= [];
+// tasks from before there were pictures, theirs or their agents'
+for (const task of tasks) {
+  task.images ??= [];
+  task.shots ??= [];
+}
 
 export const allProjects = () => projects;
 export const findProject = (id: string) => projects.find((p) => p.id === id);

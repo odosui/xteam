@@ -327,6 +327,21 @@ textarea.input {
     text-decoration: underline;
     text-underline-offset: 2px;
   }
+
+  // a picture of the agent's, where it put it; the full size a click away
+  .prose-picture {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+
+    img {
+      display: block;
+      max-width: 100%;
+      max-height: 480px;
+      border: 1px solid var(--color-border);
+      border-radius: $radius-md;
+    }
+  }
 }
 
 // what went wrong, where it went wrong

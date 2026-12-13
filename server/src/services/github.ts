@@ -197,6 +197,49 @@ export async function openPull(
   return { number: made.number, url: made.html_url };
 }
 
+/**
+ * Put pictures where a pull request can show them: a commit of nothing but
+ * those files, on a branch of their own beside the task's, which it
+ * replaces. Never part of the work, so never merged; and left there after,
+ * or the pull request would lose them. Returns the commit, by which each
+ * file can be found: see `pictureUrl`.
+ */
+export async function keepPictures(
+  repo: string,
+  branch: string,
+  files: { name: string; data: Buffer }[],
+  message: string,
+  token: string | null,
+) {
+  const tree = [];
+  for (const file of files) {
+    const blob = await api<{ sha: string }>("POST", `${repoPath(repo)}/git/blobs`, {
+      content: file.data.toString("base64"),
+      encoding: "base64",
+    }, token);
+    tree.push({ path: file.name, mode: "100644", type: "blob", sha: blob.sha });
+  }
+  const made = await api<{ sha: string }>("POST", `${repoPath(repo)}/git/trees`, { tree }, token);
+  const commit = await api<{ sha: string }>("POST", `${repoPath(repo)}/git/commits`, {
+    message,
+    tree: made.sha,
+    parents: [],
+  }, token);
+  const ref = `heads/${branch}`;
+  try {
+    await api("PATCH", `${repoPath(repo)}/git/refs/${ref}`, { sha: commit.sha, force: true }, token);
+  } catch (error) {
+    // GitHub says 422 for a branch that is not there yet
+    if (![404, 422].includes((error as GitHubError).status)) throw error;
+    await api("POST", `${repoPath(repo)}/git/refs`, { ref: `refs/${ref}`, sha: commit.sha }, token);
+  }
+  return commit.sha;
+}
+
+/** Where a picture kept by `keepPictures` is shown from, to whoever may see the repository. */
+export const pictureUrl = (repo: string, commit: string, name: string) =>
+  `https://github.com/${repo}/blob/${commit}/${encodeURIComponent(name)}?raw=true`;
+
 /** Merge a pull request, the way its repository likes them merged. */
 export async function mergePull(
   repo: string,

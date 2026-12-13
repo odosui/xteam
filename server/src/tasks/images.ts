@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { touch } from "../runs/state.ts";
 import { IMAGES } from "../store.ts";
-import type { Task, TaskImage } from "../types.ts";
+import type { Task, TaskImage, TaskShot } from "../types.ts";
 import { Refusal, rawBody, send } from "../http/core.ts";
 
 // A TASK'S PICTURES
@@ -148,4 +148,99 @@ export async function routeImages(
     return send(res, 200, { ok: true });
   }
   throw new Refusal(405, "Not that way.");
+}
+
+// THE AGENT'S PICTURES
+//
+// What an agent made for whoever reviews its work: a screenshot of a changed
+// screen, say. It leaves them in /shots, a folder beside its workspace and
+// never in it, and shows them in its summary as `![…](/shots/<name>)`. When
+// a run ends the hub takes them in (see remote/task-shots.sh), in place of
+// the ones before, so you see them beside the summary; and they go with it
+// into the pull request (see runs/publish.ts).
+
+const shotsFolder = (task: Task) => join(folder(task), "shots");
+const shotFile = (task: Task, shot: TaskShot) =>
+  join(shotsFolder(task), `${shot.id}.${KINDS[shot.type]}`);
+
+/** The kind of picture some bytes are, by what they start with. */
+const kindOf = (data: Buffer) =>
+  Object.keys(KINDS).find((type) => looksLike(type, data));
+
+/**
+ * Take in what task-shots printed: each `::shot <name>`, its bytes in
+ * base64, then `::end`. What is not a picture is left out, and named.
+ */
+export function keepShots(task: Task, lines: string[]) {
+  const found: { name: string; data: Buffer }[] = [];
+  let name: string | null = null;
+  let chunks: string[] = [];
+  for (const line of lines) {
+    const start = /^::shot ([A-Za-z0-9._-]+)$/.exec(line);
+    if (start) {
+      name = start[1]!;
+      chunks = [];
+    } else if (line === "::end" && name) {
+      found.push({ name, data: Buffer.from(chunks.join(""), "base64") });
+      name = null;
+    } else if (name) {
+      chunks.push(line.trim());
+    }
+  }
+
+  const refused: string[] = [];
+  const shots: { shot: TaskShot; data: Buffer }[] = [];
+  for (const { name, data } of found) {
+    const type = kindOf(data);
+    if (!type || data.length > MAX_BYTES) {
+      refused.push(name);
+      continue;
+    }
+    shots.push({
+      shot: { id: randomBytes(4).toString("hex"), name, type, size: data.length },
+      data,
+    });
+  }
+
+  rmSync(shotsFolder(task), { recursive: true, force: true });
+  if (shots.length > 0) {
+    mkdirSync(shotsFolder(task), { recursive: true, mode: 0o700 });
+    for (const { shot, data } of shots) {
+      writeFileSync(shotFile(task, shot), data, { mode: 0o600 });
+    }
+  }
+  touch(task, { shots: shots.map((s) => s.shot) });
+  return refused;
+}
+
+/** A picture of the agent's, as it was taken in. */
+export const readShot = (task: Task, shot: TaskShot) =>
+  readFileSync(shotFile(task, shot));
+
+/** Where an agent's summary points at one of its pictures. */
+export const shotPath = (shot: TaskShot) => `/shots/${shot.name}`;
+
+export function routeShots(
+  res: ServerResponse,
+  method: string,
+  task: Task,
+  id: string | undefined,
+) {
+  if (method !== "GET") throw new Refusal(405, "Not that way.");
+  const shot = task.shots.find((s) => s.id === id);
+  let data: Buffer;
+  try {
+    if (!shot) throw new Error();
+    data = readShot(task, shot);
+  } catch {
+    throw new Refusal(404, "No such picture.");
+  }
+  res.writeHead(200, {
+    "content-type": shot.type,
+    "content-length": data.length,
+    // a new picture comes with a new id
+    "cache-control": "private, max-age=31536000, immutable",
+    "x-content-type-options": "nosniff",
+  });
+  res.end(data);
 }

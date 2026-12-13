@@ -199,6 +199,19 @@ export interface TaskImage {
   sent: boolean;
 }
 
+/**
+ * A picture the agent made for whoever reviews its work — a screenshot of a
+ * changed screen, say. Its summary shows it as `![…](/shots/<name>)`.
+ */
+export interface TaskShot {
+  /** New each time the picture is taken in, so the UI never shows an old one. */
+  id: string;
+  /** The file's name in /shots. */
+  name: string;
+  type: string;
+  size: number;
+}
+
 export interface Task {
   /** The project's key and a number: `XT-12`. */
   id: string;
@@ -217,6 +230,8 @@ export interface Task {
   note: string | null;
   /** What the agent said when it last finished: its summary, or its question. */
   summary: string | null;
+  /** The pictures it left for you when it last finished. */
+  shots: TaskShot[];
   /** Why the last run failed, or what went wrong after it. */
   error: string | null;
   /** Something worth knowing that is not a failure. */

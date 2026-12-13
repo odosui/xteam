@@ -1,6 +1,7 @@
 import { RUN_SECONDS } from '../config.ts'
 import { noteUsage } from '../machines/usage.ts'
 import { findMachine, findProject, findTask } from '../store.ts'
+import { keepShots } from '../tasks/images.ts'
 import type { Machine, Need, Task } from '../types.ts'
 import { log } from './log.ts'
 import { inTurn, onMachine } from './machine.ts'
@@ -170,6 +171,22 @@ async function finish(
       }
     } else if (!error) {
       error = collected.error
+    }
+  }
+
+  // the pictures that go with what it said; a failed run said nothing new,
+  // so the last ones stay
+  if (need !== 'failed') {
+    const shots = await onMachine(machine, task, 'task-shots', { timeoutMs: 5 * 60_000 })
+    if (shots.code === 0) {
+      const refused = keepShots(task, shots.out)
+      if (refused.length > 0) {
+        notice = [notice, `Left out of /shots, as not pictures or too big: ${refused.join(', ')}.`]
+          .filter(Boolean)
+          .join(' ')
+      }
+    } else {
+      notice = [notice, `Its pictures could not be brought over: ${shots.error}`].filter(Boolean).join(' ')
     }
   }
 
