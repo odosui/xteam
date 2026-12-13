@@ -15,11 +15,11 @@
 
 You are not a developer anymore. You are a project manager, a team lead and a product owner. You're going to need a team...
 
-Xteam is a tool that manages multiple Claude agents as team members. Assign tasks, set priorities, and guide your team to success.
+Claude agents *are* team members. Assign tasks, set priorities, and guide your team to success.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png">
-  <img src="docs/screenshots/hero-light.png" alt="A project's tasks, with one ready for review: the agent's summary, its pull requests, and buttons to accept or send it back">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tasks-overview-dark.png">
+  <img src="docs/screenshots/tasks-overview-light.png" alt="A project's tasks: a new task open at the top, others in progress, ready for review or asking a question, and finished ones below">
 </picture>
 
 ## Getting started
