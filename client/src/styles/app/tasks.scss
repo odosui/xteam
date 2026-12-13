@@ -78,6 +78,20 @@ $lead: 24px;
   }
 }
 
+// the button that adds it: there from the start, so it is clear where a
+// task goes; off until there is a title to add
+.task-add-submit {
+  height: $unit5 - 4px;
+  padding: 0 $unit2;
+}
+
+// Enter is no help where there is no keyboard to press it on
+@media (hover: none) {
+  .task-add-hint {
+    display: none;
+  }
+}
+
 .task-add-row {
   display: flex;
   align-items: center;

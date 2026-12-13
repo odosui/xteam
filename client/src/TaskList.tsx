@@ -188,6 +188,14 @@ function AddTask({
         >
           ↵ Enter
         </span>
+        {/* the way to add it where there is no Enter key: phones, touch screens */}
+        <button
+          type="submit"
+          className="btn btn--primary task-add-submit"
+          disabled={!title.trim()}
+        >
+          Add
+        </button>
       </label>
       {expanded && (
         <div className="task-add-more">
