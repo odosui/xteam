@@ -6,6 +6,7 @@ import { ProjectHead } from './ProjectHead'
 import { SignIn } from './SignIn'
 import { TaskList } from './TaskList'
 import { TeamPage } from './TeamPage'
+import { TaskChart } from './TaskChart'
 import { teammates } from './team'
 import { TeamStrip } from './TeamStrip'
 import { TopBar } from './TopBar'
@@ -162,6 +163,7 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
               selected={memberId}
               onSelect={setMemberId}
             />
+            <TaskChart tasks={projectTasks} />
           </aside>
         </div>
       )}

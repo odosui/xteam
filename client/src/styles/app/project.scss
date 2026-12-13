@@ -114,6 +114,154 @@
   color: var(--color-text-muted);
 }
 
+// THE TASKS, AT A GLANCE
+//
+// Under the team: what is open, as one bar split by where it stands, in the
+// colours the task list uses for the same states; and how many tasks were
+// done on each of the last fourteen days. Every colour comes with its name
+// and its number, so nothing is said by colour alone.
+.task-chart {
+  margin-top: $unit5;
+  font-size: 13px;
+}
+
+.side-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $unit2;
+}
+
+.side-label {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--color-text);
+}
+
+.side-figure {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.task-chart-empty {
+  margin-top: $unit0;
+  color: var(--color-text-muted);
+}
+
+// a 2px gap between parts, and round ends on the bar as a whole
+.status-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-top: $unit1 + 2px;
+  overflow: hidden;
+  border-radius: $radius-pill;
+
+  span {
+    flex-basis: 0;
+    min-width: 4px;
+    border-radius: 2px;
+  }
+}
+
+.task-chart {
+  .is-needs {
+    --part: var(--color-orange);
+  }
+
+  .is-working {
+    --part: var(--color-info);
+  }
+
+  .is-todo {
+    --part: var(--color-border-strong);
+  }
+}
+
+.status-bar span,
+.status-legend-dot {
+  background-color: var(--part);
+}
+
+.status-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $unit0 $unit2;
+  margin-top: $unit1 + 2px;
+  color: var(--color-text-muted);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: $unit0 + 2px;
+  }
+
+  b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text);
+  }
+}
+
+.status-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.task-chart-done {
+  margin-top: $unit4;
+}
+
+// one column a day. The whole column takes the pointer, not just its bar, so
+// a quiet day is as easy to point at as a busy one
+.done-columns {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 64px;
+  margin-top: $unit1 + 2px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.done-column {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 2px;
+  border-radius: $radius-xs $radius-xs 0 0;
+  cursor: default;
+  @include transition(background-color, $speed: fast);
+
+  &.is-hovered {
+    background-color: var(--row-hover);
+  }
+}
+
+.done-bar {
+  width: 100%;
+  border-radius: $radius-xs $radius-xs 0 0;
+  background-color: var(--color-success);
+  @include transition(height, $speed: slow);
+
+  // a day with nothing done: a stub, so every day is there to see
+  &.is-empty {
+    height: 2px;
+    border-radius: 1px 1px 0 0;
+    background-color: var(--color-bg-active);
+  }
+}
+
+.done-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: $unit0 + 2px;
+  font-size: $text0;
+  color: var(--color-text-faint);
+}
+
 // MAKING OR CHANGING A PROJECT
 .project-form-title {
   font-size: $text5;
