@@ -18,8 +18,8 @@ You are not a developer anymore. You are a project manager, a team lead and a pr
 Claude agents *are* team members. Assign tasks, set priorities, and guide your team to success.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/tasks-overview-dark.png">
-  <img src="docs/screenshots/tasks-overview-light.png" alt="A project's tasks: a new task open at the top, others in progress, ready for review or asking a question, and finished ones below">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
+  <img src="docs/screenshots/overview-light.png" alt="A project's tasks: a new task open at the top, others in progress, ready for review or asking a question, and finished ones below; beside them, the open tasks by state and a chart of tasks done each day for two weeks">
 </picture>
 
 ## Getting started
