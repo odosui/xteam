@@ -1,21 +1,8 @@
 import type { ChildProcess } from "node:child_process";
-import { redact, runInteractive, runScript } from "./utils/ssh.ts";
+import { redact, runInteractive, runScript } from "../ssh/client.ts";
 import { storeToken } from "./setup.ts";
-import { findMachine, touch } from "./store.ts";
-import type { Machine } from "./types.ts";
-
-// SIGNING IN TO CLAUDE, FROM THE UI
-//
-// Claude Code has a command for exactly this case — a machine with no
-// browser that should stay signed in: `claude setup-token`. It prints a
-// link, waits for the code that page gives, and answers with a token good
-// for a year.
-//
-// The hub runs that command on the machine, in a throwaway container, and
-// stands between it and the UI: the link goes up to be opened, the code
-// comes back down to be typed in, and the token it prints is taken and
-// stored on the machine. The sign-in itself happens between the person's
-// browser and Claude; the hub never sees a password.
+import { findMachine, touch } from "../store.ts";
+import type { Machine } from "../types.ts";
 
 const CONTAINER = "xteam-login";
 

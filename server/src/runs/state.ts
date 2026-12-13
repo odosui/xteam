@@ -20,11 +20,6 @@ import { log } from './log.ts'
 // GitHub — and hands the task to you: to review, to answer, or to decide
 // about a failure. Only you can call it done.
 
-/** How often the hub looks for work nobody told it about, and retries what could not start. */
-export const WAKE_MS = Number(process.env.XTEAM_WAKE_SECONDS ?? 60) * 1000
-/** How long one run may take. */
-export const RUN_SECONDS = Number(process.env.XTEAM_RUN_MINUTES ?? 60) * 60
-
 export const now = () => new Date().toISOString()
 export const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 

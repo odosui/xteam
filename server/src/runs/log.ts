@@ -1,6 +1,6 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { redact } from "../utils/ssh.ts";
+import { redact } from "../ssh/client.ts";
 import { LOGS } from "../store.ts";
 import type { LogEntry, Task } from "../types.ts";
 

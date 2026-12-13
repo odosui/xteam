@@ -6,30 +6,18 @@ import {
 } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
-import { HOME, read, write } from "./store.ts";
-import { Refusal, body, send } from "./utils/http.ts";
-
-// WHO MAY USE THE HUB
-//
-// People sign in with a name and a password. A session is a random token in
-// a cookie the page's scripts cannot read; the hub keeps only its hash, so
-// its files are no key to it. While nobody has an account the hub is open,
-// as it always was on a laptop; main.ts will not let it be reached from
-// anywhere else like that.
-//
-// Accounts are made, and passwords changed, only from outside: see
-// `ensureUser`, which the hub calls as it starts.
+import { HOME, ORIGIN } from "./config.ts";
+import { Refusal, body, send } from "./http/core.ts";
+import { read, write } from "./store.ts";
 
 interface User {
   name: string;
-  /** `scrypt$<salt>$<key>`, both in hex. */
-  hash: string;
+  hash: string; // scrypt$<salt>$<key>`, both in hex
   addedAt: string;
 }
 
 interface Session {
-  /** The SHA-256 of the cookie's token. */
-  id: string;
+  id: string; // The SHA-256 of the cookie's token.
   user: string;
   expiresAt: string;
 }
@@ -38,8 +26,7 @@ const USERS_FILE = join(HOME, "users.json");
 const SESSIONS_FILE = join(HOME, "sessions.json");
 const COOKIE = "xteam_session";
 const SESSION_DAYS = 30;
-/** Only over HTTPS, when that is how the hub is reached. */
-const SECURE = (process.env.XTEAM_ORIGIN ?? "").startsWith("https:");
+const SECURE = ORIGIN?.protocol === "https:";
 
 let users = read<User>(USERS_FILE);
 let sessions = read<Session>(SESSIONS_FILE);
@@ -54,7 +41,11 @@ function matches(password: string, stored: string) {
   const [kind, salt, key] = stored.split("$");
   if (kind !== "scrypt" || !salt || !key) return false;
   const expected = Buffer.from(key, "hex");
-  const actual = scryptSync(password, Buffer.from(salt, "hex"), expected.length);
+  const actual = scryptSync(
+    password,
+    Buffer.from(salt, "hex"),
+    expected.length,
+  );
   return timingSafeEqual(actual, expected);
 }
 

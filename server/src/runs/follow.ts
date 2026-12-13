@@ -1,11 +1,12 @@
+import { RUN_SECONDS } from '../config.ts'
+import { noteUsage } from '../machines/usage.ts'
 import { findMachine, findProject, findTask } from '../store.ts'
 import type { Machine, Need, Task } from '../types.ts'
 import { log } from './log.ts'
 import { inTurn, onMachine } from './machine.ts'
 import { publish } from './publish.ts'
-import { RUN_SECONDS, fail, sleep, touch } from './state.ts'
+import { fail, sleep, touch } from './state.ts'
 import { wake } from './wake.ts'
-import { noteUsage } from '../usage.ts'
 
 // FOLLOWING A RUN
 //

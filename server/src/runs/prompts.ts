@@ -1,4 +1,4 @@
-import { agentPath } from '../images.ts'
+import { agentPath } from '../tasks/images.ts'
 import type { Member, Project, ProjectRepo, Task, TaskImage } from '../types.ts'
 
 // WHAT THE AGENT IS TOLD

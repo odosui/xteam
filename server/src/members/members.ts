@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { wake } from './runs/wake.ts'
-import { askClaude } from './setup.ts'
-import { addMember, allMembers, findMachine, findMember, membersChanged } from './store.ts'
-import type { Member, ModelAlias, NewMember } from './types.ts'
+import { wake } from '../runs/wake.ts'
+import { askClaude } from '../machines/setup.ts'
+import { addMember, allMembers, findMachine, findMember, membersChanged } from '../store.ts'
+import type { Member, ModelAlias, NewMember } from '../types.ts'
 
 export const MODELS: ModelAlias[] = ['fable', 'opus', 'sonnet', 'haiku']
 

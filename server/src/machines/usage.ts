@@ -1,7 +1,7 @@
-import { PRELUDE, remote } from "./setup.ts";
-import { findMachine, touch } from "./store.ts";
-import type { Machine, Usage, UsageWindow } from "./types.ts";
-import { redact, runScript } from "./utils/ssh.ts";
+import { findMachine, touch } from "../store.ts";
+import type { Machine, Usage, UsageWindow } from "../types.ts";
+import { redact, runScript } from "../ssh/client.ts";
+import { PRELUDE, remote } from "../ssh/scripts.ts";
 
 // HOW MUCH OF CLAUDE IS LEFT
 //

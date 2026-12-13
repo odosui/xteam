@@ -1,17 +1,13 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
+import { CLIENT_DIR as DIR } from "../config.ts";
 
 // THE UI, BUILT
 //
 // Where the hub is deployed it serves the UI itself, from `npm run build`'s
 // output, so that one address is all there is. In development Vite serves
 // it instead and this folder may not exist.
-
-const DIR = resolve(
-  process.env.XTEAM_CLIENT ??
-    join(import.meta.dirname, "..", "..", "..", "client", "dist"),
-);
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",

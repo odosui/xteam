@@ -1,15 +1,7 @@
-import { readFileSync } from "node:fs";
-import { runScript, redact } from "./utils/ssh.ts";
-import { STEP_ORDER, findMachine, freshSteps, touch } from "./store.ts";
-import type { Machine, Step, StepId } from "./types.ts";
-
-/** Bump to have every machine rebuild its agent image on the next setup. */
-const IMAGE_VERSION = "1";
-
-export const remote = (name: string) =>
-  readFileSync(new URL(`../remote/${name}.sh`, import.meta.url), "utf8");
-
-export const PRELUDE = `export XTEAM_IMAGE_VERSION=${IMAGE_VERSION}\n${remote("_prelude")}\n`;
+import { redact, runScript } from "../ssh/client.ts";
+import { PRELUDE, remote } from "../ssh/scripts.ts";
+import { STEP_ORDER, findMachine, freshSteps, touch } from "../store.ts";
+import type { Machine, Step, StepId } from "../types.ts";
 
 const SCRIPTS: Record<StepId, string> = {
   connect: remote("connect"),

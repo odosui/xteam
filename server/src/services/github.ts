@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Refusal } from "../utils/http.ts";
-import { HOME } from "../store.ts";
+import { Refusal } from "../http/core.ts";
+import { HOME } from "../config.ts";
 
 // GITHUB
 //

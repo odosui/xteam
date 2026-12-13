@@ -5,8 +5,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { HOME } from "./config.ts";
 import type {
   HubEvent,
   Machine,
@@ -17,8 +17,6 @@ import type {
   Task,
 } from "./types.ts";
 
-/** Where the hub keeps what it knows: the machines, and the SSH host keys. */
-export const HOME = process.env.XTEAM_HOME ?? join(homedir(), ".xteam");
 mkdirSync(HOME, { recursive: true, mode: 0o700 });
 
 const FILE = join(HOME, "machines.json");

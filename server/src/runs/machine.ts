@@ -1,6 +1,6 @@
 import { githubToken } from "../services/github.ts";
-import { PRELUDE, remote } from "../setup.ts";
-import { redact, runScript } from "../utils/ssh.ts";
+import { redact, runScript } from "../ssh/client.ts";
+import { PRELUDE, remote } from "../ssh/scripts.ts";
 import { findProject } from "../store.ts";
 import type { Machine, ProjectRepo, Task } from "../types.ts";
 

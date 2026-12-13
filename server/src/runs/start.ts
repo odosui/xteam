@@ -1,13 +1,14 @@
-import { imagesScript } from '../images.ts'
-import { checkMachine } from '../setup.ts'
+import { RUN_SECONDS, WAKE_MS } from '../config.ts'
+import { checkMachine } from '../machines/setup.ts'
 import { allMembers, allTasks, findMachine, findMember, findProject, findTask } from '../store.ts'
+import { imagesScript } from '../tasks/images.ts'
 import type { Machine, Member, Task } from '../types.ts'
 import { cleanUp, stop } from './decisions.ts'
 import { follow } from './follow.ts'
 import { log } from './log.ts'
 import { inTurn, onMachine } from './machine.ts'
 import { type BaseMove, firstPrompt, nextPrompt } from './prompts.ts'
-import { RUN_SECONDS, WAKE_MS, fail, now, touch } from './state.ts'
+import { fail, now, touch } from './state.ts'
 import { wake, whenWoken } from './wake.ts'
 
 // STARTING

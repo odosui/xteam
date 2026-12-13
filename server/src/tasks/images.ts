@@ -2,10 +2,10 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
-import { touch } from "./runs/state.ts";
-import { IMAGES } from "./store.ts";
-import type { Task, TaskImage } from "./types.ts";
-import { Refusal, rawBody, send } from "./utils/http.ts";
+import { touch } from "../runs/state.ts";
+import { IMAGES } from "../store.ts";
+import type { Task, TaskImage } from "../types.ts";
+import { Refusal, rawBody, send } from "../http/core.ts";
 
 // A TASK'S PICTURES
 //
