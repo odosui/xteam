@@ -1,22 +1,50 @@
 import type { ChildProcess } from "node:child_process";
+import { AGENTS } from "../agents/catalog.ts";
 import { redact, runInteractive, runScript } from "../ssh/client.ts";
-import { storeToken } from "./setup.ts";
+import { signedInNow, storeToken } from "./setup.ts";
 import { findMachine, touch } from "../store.ts";
-import type { Machine } from "../types.ts";
+import type { AgentKind, Machine } from "../types.ts";
+
+// SIGNING A MACHINE IN, FROM THE UI
+//
+// Each agent's own sign-in runs on the machine, in a terminal, and the hub
+// reads its screen. Claude's (`claude setup-token`) shows a link, takes the
+// code that link gives, and prints a token, which the hub stores. Codex's
+// (`codex login --device-auth`) shows a link and a code to enter there, and
+// waits until that is done; it writes its credentials itself.
 
 const CONTAINER = "xteam-login";
 
 // a wide terminal, so neither the link nor the token is wrapped onto two
 // lines; root or sudo, as everywhere else
-const COMMAND = [
-  'if [ "$(id -u)" -eq 0 ]; then S=; else S="sudo -n"; fi',
-  `$S docker rm -f ${CONTAINER} >/dev/null 2>&1`,
-  "stty cols 400 rows 50 2>/dev/null",
-  `exec $S docker run --rm -it --name ${CONTAINER} xteam-agent:latest claude setup-token`,
-].join("; ");
+const command = (...run: string[]) =>
+  [
+    'if [ "$(id -u)" -eq 0 ]; then S=; else S="sudo -n"; fi',
+    `$S docker rm -f ${CONTAINER} >/dev/null 2>&1`,
+    "stty cols 400 rows 50 2>/dev/null",
+    ...run,
+  ].join("; ");
 
-const LINK = /https:\/\/claude\.ai\/oauth\/[^\s\x07\x1b]+/;
+const COMMANDS: Record<AgentKind, string> = {
+  claude: command(
+    `exec $S docker run --rm -it --name ${CONTAINER} xteam-agent:latest claude setup-token`,
+  ),
+  // straight into the machine's own Codex folder (see remote/agent-codex.sh)
+  codex: command(
+    "$S mkdir -p /etc/xteam/codex",
+    "$S chmod 700 /etc/xteam /etc/xteam/codex",
+    "$S chown 1000:1000 /etc/xteam/codex",
+    `exec $S docker run --rm -it --name ${CONTAINER} -v /etc/xteam/codex:/home/agent/.codex-auth -e CODEX_HOME=/home/agent/.codex-auth xteam-agent:latest codex login --device-auth`,
+  ),
+};
+
+const LINK: Record<AgentKind, RegExp> = {
+  claude: /https:\/\/claude\.ai\/oauth\/[^\s\x07\x1b]+/,
+  codex: /https:\/\/auth\.openai\.com\/[^\s\x07\x1b]+/,
+};
 const TOKEN = /sk-ant-oat[A-Za-z0-9_-]{20,}/;
+// Codex's one-time code: "ZXEU-ORK9F"
+const USER_CODE = /\b[A-Z0-9]{4,6}-[A-Z0-9]{4,6}\b/;
 
 /** What a terminal would show: the control sequences taken out. */
 const plain = (raw: string) =>
@@ -28,6 +56,7 @@ const plain = (raw: string) =>
     .replace(/\x1b[()][A-Z0-9]|\x1b[=>78]/g, "");
 
 interface Session {
+  agent: AgentKind;
   child: ChildProcess;
   timer: NodeJS.Timeout;
   done: boolean;
@@ -49,16 +78,17 @@ const sessions = new Map<string, Session>();
 
 const GIVE_UP_AFTER = 10 * 60_000;
 
-export function startLogin(id: string) {
+export function startLogin(id: string, agent: AgentKind) {
   const machine = findMachine(id);
   if (!machine || machine.busy) return false;
   cancelLogin(id);
 
-  machine.login = { state: "starting" };
+  machine.login = { agent, state: "starting" };
   touch(machine);
 
-  const child = runInteractive(machine, COMMAND);
+  const child = runInteractive(machine, COMMANDS[agent]);
   const session: Session = {
+    agent,
     child,
     done: false,
     screen: "",
@@ -80,6 +110,20 @@ export function startLogin(id: string) {
     if (session.done) return;
     session.screen += chunk;
 
+    if (agent === "codex") {
+      // a link and a code, and then nothing until it is over
+      if (!machine.login?.url) {
+        const screen = plain(session.screen);
+        const link = LINK.codex.exec(screen);
+        const code = USER_CODE.exec(screen.slice(link?.index ?? 0));
+        if (link && code) {
+          machine.login = { agent, state: "awaiting-approval", url: link[0], userCode: code[0] };
+          touch(machine);
+        }
+      }
+      return;
+    }
+
     const token = TOKEN.exec(plain(session.screen));
     if (token) {
       finish(machine, session, token[0]);
@@ -87,9 +131,9 @@ export function startLogin(id: string) {
     }
 
     if (!machine.login?.url) {
-      const link = LINK.exec(session.screen);
+      const link = LINK.claude.exec(session.screen);
       if (link) {
-        machine.login = { state: "awaiting-code", url: link[0] };
+        machine.login = { agent, state: "awaiting-code", url: link[0] };
         touch(machine);
       }
       return;
@@ -113,10 +157,19 @@ export function startLogin(id: string) {
   child.stderr!.on("data", (chunk: string) => (errors += chunk));
   child.stdin!.on("error", () => {});
 
-  child.on("close", () => {
+  child.on("close", (code) => {
     if (session.done) return;
-    const last = tidy(errors.trim().split("\n").at(-1) ?? "");
-    fail(machine, session, last || "The sign-in ended before it gave a token.");
+    if (agent === "codex" && code === 0 && machine.login?.state === "awaiting-approval") {
+      // Codex has written its credentials on the machine
+      end(machine, session);
+      machine.login = null;
+      signedInNow(machine, agent);
+      return;
+    }
+    const last =
+      tidy(errors.trim().split("\n").at(-1) ?? "") ||
+      (agent === "codex" ? lastWords(session) : "");
+    fail(machine, session, last || `The sign-in ended before ${agent === "codex" ? "it was approved" : "it gave a token"}.`);
   });
   return true;
 }
@@ -139,7 +192,7 @@ export function submitCode(id: string, code: string) {
       fail(
         machine,
         session,
-        "Claude never said whether that code was right. Try again.",
+        `${AGENTS[session.agent].name} never said whether that code was right. Try again.`,
       ),
     60_000,
   );
@@ -162,6 +215,15 @@ export function cancelLogin(id: string) {
   }
 }
 
+/** The last thing a sign-in said before it stopped, in a line. */
+function lastWords(session: Session) {
+  const lines = plain(session.screen)
+    .split(/[\r\n]+/)
+    .map((line) => tidy(line))
+    .filter(Boolean);
+  return lines.at(-1) ?? "";
+}
+
 /** Why the code was turned down, in the command's own words. */
 function reason(session: Session) {
   const lines = plain(session.screen.slice(session.typedAt))
@@ -169,7 +231,7 @@ function reason(session: Session) {
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter((line, at, all) => line && line !== all[at - 1]);
   const at = lines.findIndex((line) => REFUSED.test(line));
-  if (at === -1) return "Claude did not accept that code.";
+  if (at === -1) return `${AGENTS[session.agent].name} did not accept that code.`;
   // the sentence often runs on to a second line; the prompt coming back
   // is not part of it
   const next = lines[at + 1];
@@ -183,13 +245,13 @@ function finish(machine: Machine, session: Session, token: string) {
   end(machine, session);
   machine.login = null;
   touch(machine);
-  void storeToken(machine.id, token);
+  void storeToken(machine.id, "claude", token);
 }
 
 function fail(machine: Machine, session: Session, error: string) {
   if (session.done) return;
   end(machine, session);
-  machine.login = { state: "failed", error: redact(error) };
+  machine.login = { agent: session.agent, state: "failed", error: redact(error) };
   touch(machine);
 }
 

@@ -2,10 +2,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Refusal, body, send } from "../http/core.ts";
 import { forgetHostKey } from "../ssh/client.ts";
 import { addMachine, allMachines, findMachine, removeMachine } from "../store.ts";
-import type { Machine, NewMachine } from "../types.ts";
+import { AGENTS, isAgentKind } from "../agents/catalog.ts";
+import type { AgentKind, Machine, NewMachine } from "../types.ts";
 import { connection, newMachine } from "./fields.ts";
 import { cancelLogin, startLogin, submitCode } from "./login.ts";
-import { checkMachine, runSetup, storeToken } from "./setup.ts";
+import { checkMachine, installed, runSetup, signedIn, storeToken } from "./setup.ts";
 import { checkUsage } from "./usage.ts";
 
 function machineOr404(id: string | undefined) {
@@ -19,7 +20,30 @@ const idle = (machine: Machine) => {
     throw new Refusal(409, "Something is already running on this machine.");
 };
 
-/** /api/machines: add, change and remove machines; set them up; sign them in to Claude. */
+/** Which agent a sign-in is for: Claude, unless the request names another. */
+function agentOf(input: { agent?: unknown }, machine: Machine): AgentKind {
+  const agent = input.agent ?? "claude";
+  if (!isAgentKind(agent)) throw new Refusal(400, "No such kind of agent.");
+  if (!installed(machine, agent))
+    throw new Refusal(
+      409,
+      `${AGENTS[agent].program} is not installed on this machine yet. Run setup again.`,
+    );
+  return agent;
+}
+
+const TOKENS: Record<AgentKind, { pattern: RegExp; refusal: string }> = {
+  claude: {
+    pattern: /^sk-ant-oat[A-Za-z0-9_-]{20,}$/,
+    refusal: "That does not look like a token from `claude setup-token`.",
+  },
+  codex: {
+    pattern: /^sk-(?!ant-)[A-Za-z0-9_-]{20,}$/,
+    refusal: "That does not look like an OpenAI API key.",
+  },
+};
+
+/** /api/machines: add, change and remove machines; set them up; sign them in to Claude or Codex. */
 export async function routeMachines(
   req: IncomingMessage,
   res: ServerResponse,
@@ -76,6 +100,8 @@ export async function routeMachines(
     case "usage":
       if (machine.state !== "ready")
         throw new Refusal(409, "The machine is not ready yet.");
+      if (!signedIn(machine, "claude"))
+        throw new Refusal(409, "Only Claude reports its usage, and this machine is not signed in to Claude.");
       if (machine.checkingUsage)
         throw new Refusal(409, "Its usage is being checked already.");
       void checkUsage(machine.id);
@@ -84,7 +110,7 @@ export async function routeMachines(
     case "login": {
       if (!sub) {
         idle(machine);
-        startLogin(machine.id);
+        startLogin(machine.id, agentOf(await body<{ agent?: string }>(req), machine));
         return send(res, 202, { ok: true });
       }
       if (sub === "cancel") {
@@ -103,15 +129,14 @@ export async function routeMachines(
       }
       if (sub === "token") {
         idle(machine);
-        const { token } = await body<{ token?: string }>(req);
-        if (!token || !/^sk-ant-oat[A-Za-z0-9_-]{20,}$/.test(token.trim())) {
-          throw new Refusal(
-            400,
-            "That does not look like a token from `claude setup-token`.",
-          );
+        const input = await body<{ token?: string; agent?: string }>(req);
+        const agent = agentOf(input, machine);
+        const token = input.token?.trim();
+        if (!token || !TOKENS[agent].pattern.test(token)) {
+          throw new Refusal(400, TOKENS[agent].refusal);
         }
         cancelLogin(machine.id);
-        void storeToken(machine.id, token.trim());
+        void storeToken(machine.id, agent, token);
         return send(res, 202, { ok: true });
       }
     }

@@ -1,7 +1,24 @@
+import { AGENTS } from "../agents/catalog.ts";
 import { redact, runScript } from "../ssh/client.ts";
-import { PRELUDE, remote } from "../ssh/scripts.ts";
+import { IMAGE_TAG, PRELUDE, remote } from "../ssh/scripts.ts";
 import { STEP_ORDER, findMachine, freshSteps, touch } from "../store.ts";
-import type { Machine, Step, StepId } from "../types.ts";
+import type { AgentKind, Machine, Step, StepId } from "../types.ts";
+
+/**
+ * Whether a machine is signed in to an agent, as it last said. A machine
+ * from before there was more than one kind only said whether it had Claude.
+ */
+export const signedIn = (machine: Machine, agent: AgentKind) =>
+  machine.facts[`${agent}_login`] === "yes" ||
+  (agent === "claude" &&
+    machine.facts.claude_login === undefined &&
+    machine.facts.login === "yes");
+
+/** Whether the machine's agent image has the agent's program in it: its version, when it was built. */
+export const installed = (machine: Machine, agent: AgentKind) =>
+  !!machine.facts[agent];
+
+const quote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
 const SCRIPTS: Record<StepId, string> = {
   connect: remote("connect"),
@@ -87,8 +104,9 @@ function explain(error: string, machine: Machine) {
  * given). Every step can be run again: each one looks at what is already
  * there before doing anything.
  *
- * It stops at the login when the machine has no Claude token, and waits:
- * that step needs the person at the UI. `finishLogin` picks it up again.
+ * It stops at the login when the machine is signed in to no agent at all,
+ * and waits: that step needs the person at the UI. A sign-in (login.ts,
+ * `storeToken`) picks it up again.
  */
 export async function runSetup(id: string, from: StepId = "connect") {
   const machine = findMachine(id);
@@ -119,7 +137,7 @@ export async function runSetup(id: string, from: StepId = "connect") {
       if (stepId === "login" && machine.facts.login !== "yes") {
         const login = step(machine, "login");
         login.state = "waiting";
-        login.detail = "Sign in to Claude to go on.";
+        login.detail = "Sign in to Claude or Codex to go on.";
         machine.state = "needs-login";
         return;
       }
@@ -130,20 +148,33 @@ export async function runSetup(id: string, from: StepId = "connect") {
     machine.busy = false;
     touch(machine);
   }
+  if (machine.state === "ready") for (const listener of whenSetUp) listener(machine);
 }
 
+// what wants to know when setup has made a machine ready: its teammates,
+// who may have failed their check while it was not (members.ts)
+const whenSetUp: ((machine: Machine) => void)[] = [];
+export const onSetUp = (listener: (machine: Machine) => void) =>
+  whenSetUp.push(listener);
+
+const STORE: Record<AgentKind, string> = {
+  claude: "store-claude-token",
+  codex: "store-codex-key",
+};
+
 /**
- * Put a Claude token on a machine and carry on with setup from there. The
- * token is written into the script that stores it and goes nowhere else.
+ * Put an agent's token on a machine — a Claude token, an OpenAI API key for
+ * Codex — and carry on with setup from there. The token is written into the
+ * script that stores it and goes nowhere else.
  */
-export async function storeToken(id: string, token: string) {
+export async function storeToken(id: string, agent: AgentKind, token: string) {
   const machine = findMachine(id);
   if (!machine || machine.busy) return false;
   machine.busy = true;
   const ok = await runStep(
     machine,
     "login",
-    remote("store-token").replace("__XTEAM_TOKEN__", token),
+    remote(STORE[agent]).replace("__XTEAM_TOKEN__", token),
   );
   machine.busy = false;
   if (!ok) {
@@ -151,22 +182,33 @@ export async function storeToken(id: string, token: string) {
     touch(machine);
     return false;
   }
-  step(machine, "login").detail =
-    "Signed in. The token is stored on the machine.";
-  // perhaps another account, whose usage is not yet known
-  machine.usage = null;
-  machine.usageError = null;
-  touch(machine);
-  void runSetup(id, "runner");
+  signedInNow(machine, agent);
   return true;
 }
 
 /**
- * Ask one model one short question from a machine's runner. The only way to
- * know that a model can be used there: the account may not have it.
+ * An agent was signed in on a machine, by a token or by its own sign-in:
+ * the runner is started again to take it in, and asked to prove it.
  */
-export async function askClaude(
+export function signedInNow(machine: Machine, agent: AgentKind) {
+  step(machine, "login").detail = `Signed in to ${AGENTS[agent].name}. The credentials are kept on the machine.`;
+  // perhaps another account, whose usage is not yet known
+  if (agent === "claude") {
+    machine.usage = null;
+    machine.usageError = null;
+  }
+  touch(machine);
+  void runSetup(machine.id, "login");
+}
+
+/**
+ * Ask one agent's model one short question from a machine's runner. The
+ * only way to know that a model can be used there: the account may not
+ * have it.
+ */
+export async function askAgent(
   machine: Machine,
+  agent: AgentKind,
   model: string,
 ): Promise<
   { ok: true; modelName: string | null } | { ok: false; error: string }
@@ -175,7 +217,7 @@ export async function askClaude(
   const errors: string[] = [];
   const { code, timedOut } = await runScript(
     machine,
-    `export XTEAM_MODEL=${model}\n${PRELUDE}${remote("verify")}`,
+    `export XTEAM_AGENT=${agent} XTEAM_MODEL=${quote(model)}\n${PRELUDE}${remote("verify")}`,
     (line) => {
       const fact = /^::fact ([a-z_]+)=(.*)$/.exec(line.text);
       if (fact) facts[fact[1]!] = fact[2]!;
@@ -183,11 +225,13 @@ export async function askClaude(
     },
     { timeoutMs: 3 * 60_000 },
   );
-  if (code === 0) return { ok: true, modelName: facts.model ?? null };
-  if (timedOut) return { ok: false, error: "Claude took too long to answer." };
+  const name = AGENTS[agent].name;
+  if (code === 0)
+    return { ok: true, modelName: facts[`${agent}_model`] || null };
+  if (timedOut) return { ok: false, error: `${name} took too long to answer.` };
   return {
     ok: false,
-    error: explain(errors[0] ?? "Claude did not answer.", machine),
+    error: explain(errors.at(-1) ?? `${name} did not answer.`, machine),
   };
 }
 
@@ -202,6 +246,7 @@ export async function checkMachine(id: string) {
   touch(machine);
 
   const before = machine.state;
+  let upgrade = false;
   let reached = false;
   const errors: string[] = [];
   const { code } = await runScript(
@@ -232,6 +277,9 @@ export async function checkMachine(id: string) {
     if (rest.every((s) => s.state === "done")) {
       if (machine.facts.runner === "running") {
         machine.state = "ready";
+        // the hub expects a newer agent image than the machine has: it is
+        // built, and the runner started again on it
+        if (machine.facts.image !== IMAGE_TAG) upgrade = true;
       } else {
         machine.state = "failed";
         Object.assign(step(machine, "runner"), {
@@ -248,4 +296,5 @@ export async function checkMachine(id: string) {
   machine.checkedAt = new Date().toISOString();
   machine.busy = false;
   touch(machine);
+  if (upgrade) void runSetup(id, "image");
 }

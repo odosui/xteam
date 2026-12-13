@@ -1,7 +1,7 @@
 import { Refusal } from "../http/core.ts";
 import { allMembers, findMachine, findMember } from "../store.ts";
-import type { ModelAlias, NewMember } from "../types.ts";
-import { MODELS } from "./members.ts";
+import { AGENTS, agentOf, isAgentKind, modelFits } from "../agents/catalog.ts";
+import type { AgentKind, NewMember } from "../types.ts";
 
 /**
  * What the teammate form sent, checked. Given the teammate being changed,
@@ -10,7 +10,7 @@ import { MODELS } from "./members.ts";
 export function memberFields(
   input: Partial<NewMember>,
   existingId?: string,
-): NewMember {
+): NewMember & { agent: AgentKind } {
   const existing = existingId ? findMember(existingId) : undefined;
   const name = (
     input.name === undefined ? (existing?.name ?? "") : String(input.name)
@@ -33,10 +33,23 @@ export function memberFields(
   if (!machineId || !findMachine(machineId))
     throw new Refusal(400, "Pick the machine it runs on.");
 
-  const model = (
-    input.model === undefined ? existing?.model : input.model
-  ) as ModelAlias;
-  if (!MODELS.includes(model)) throw new Refusal(400, "Pick a model.");
+  const agent = input.agent === undefined ? agentOf(existing) : input.agent;
+  if (!isAgentKind(agent)) throw new Refusal(400, "Pick Claude or Codex.");
 
-  return { name, machineId, model };
+  // a new kind of agent takes its own default unless a model is given
+  const model = String(
+    input.model ??
+      (existing && agentOf(existing) === agent
+        ? existing.model
+        : AGENTS[agent].defaultModel),
+  ).trim();
+  if (!modelFits(agent, model))
+    throw new Refusal(
+      400,
+      AGENTS[agent].anyModel
+        ? `Name a model ${AGENTS[agent].name} knows, or leave it at its default.`
+        : "Pick a model.",
+    );
+
+  return { name, machineId, agent, model };
 }

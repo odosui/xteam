@@ -1,5 +1,6 @@
 import { RUN_SECONDS, WAKE_MS } from '../config.ts'
-import { checkMachine } from '../machines/setup.ts'
+import { agentOf } from '../agents/catalog.ts'
+import { checkMachine, signedIn } from '../machines/setup.ts'
 import { allMembers, allTasks, findMachine, findMember, findProject, findTask } from '../store.ts'
 import { imagesScript } from '../tasks/images.ts'
 import type { Machine, Member, Task } from '../types.ts'
@@ -35,6 +36,7 @@ function tick() {
     if (member.state !== 'ready') continue
     const machine = findMachine(member.machineId)
     if (machine?.state !== 'ready') continue
+    if (!signedIn(machine, agentOf(member))) continue
     const theirs = allTasks().filter((t) => t.assigneeId === member.id)
     // one thing at a time
     if (theirs.some((t) => t.status === 'working')) continue
@@ -66,7 +68,9 @@ async function start(task: Task, member: Member, machine: Machine) {
       void cleanUp(task)
       task.unpushed = []
     }
-    const resume = moved ? null : task.sessionId
+    // nor can one agent carry on another's conversation
+    const agent = agentOf(member)
+    const resume = moved || agentOf(task) !== agent ? null : task.sessionId
     task.branch ??= `xteam/${[task.id.toLowerCase(), slug(task.title)].filter(Boolean).join('-')}`
 
     touch(task, {
@@ -75,6 +79,7 @@ async function start(task: Task, member: Member, machine: Machine) {
       note: 'Getting the workspace ready',
       machineId: machine.id,
       sessionId: resume,
+      agent,
       startedAt: now(),
       offset: 0,
       runs: task.runs + 1,
@@ -126,13 +131,14 @@ async function start(task: Task, member: Member, machine: Machine) {
     if (findTask(task.id) !== task || task.status !== 'working') return
     if (pictures.code !== 0) return fail(task, pictures.error)
 
-    const prompt = resume ? nextPrompt(task, moves) : firstPrompt(task, project, member, moves)
+    const prompt = resume ? nextPrompt(task, agent, moves) : firstPrompt(task, project, member, moves)
 
     const started = await onMachine(machine, task, 'task-start', {
       vars: {
         XTEAM_PROMPT_B64: Buffer.from(prompt).toString('base64'),
         XTEAM_AUTHOR: `${member.name} (xteam)`,
         XTEAM_EMAIL: `${slug(member.name) || 'agent'}@xteam.invalid`,
+        XTEAM_AGENT: agent,
         XTEAM_MODEL: member.model,
         XTEAM_RESUME: resume ?? '',
         XTEAM_TIMEOUT: String(RUN_SECONDS),

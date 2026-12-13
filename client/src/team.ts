@@ -1,4 +1,7 @@
-import type { Machine, Member, ModelAlias, Task } from './api'
+import { AGENTS, agentOf, modelLabel as namedModel } from '../../server/src/agents/catalog.ts'
+import type { AgentKind, Machine, Member, Task } from './api'
+
+export { AGENTS, AGENT_KINDS, agentOf } from '../../server/src/agents/catalog.ts'
 
 export type Presence = 'working' | 'idle' | 'offline'
 
@@ -11,8 +14,10 @@ export interface Teammate {
   name: string
   /** The colour of its avatar. */
   hue: string
-  model: ModelAlias
-  /** Which Claude it is, for reading: "Opus 5.5". */
+  /** Which program does its work. */
+  agent: AgentKind
+  model: string
+  /** Which model it is, for reading: "Opus 5.5", "Codex gpt-5.5". */
   modelLabel: string
   machineId: string
   machineName: string
@@ -23,22 +28,26 @@ export interface Teammate {
   problem: string | null
 }
 
-export const MODELS: ModelAlias[] = ['fable', 'opus', 'sonnet', 'haiku']
-
-export const MODEL_LABEL: Record<ModelAlias, string> = {
-  fable: 'Fable',
-  opus: 'Opus',
-  sonnet: 'Sonnet',
-  haiku: 'Haiku',
-}
-
-/** "claude-opus-5-5" as "Opus 5.5"; the kind alone until a model has answered. */
+/**
+ * "claude-opus-5-5" as "Opus 5.5", the kind alone until a model has
+ * answered; a Codex model by its own name, after the program's.
+ */
 function modelLabel(member: Member) {
+  const agent = agentOf(member)
+  if (agent === 'codex') {
+    const model = namedModel(agent, member.model)
+    return model === 'Codex default' ? model : `Codex ${model}`
+  }
   const full = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-|$)/.exec(member.modelName ?? '')
-  if (!full) return MODEL_LABEL[member.model]
+  if (!full) return namedModel(agent, member.model)
   const kind = full[1]![0]!.toUpperCase() + full[1]!.slice(1)
   return `${kind} ${full[2]}${full[3] ? `.${full[3]}` : ''}`
 }
+
+/** Whether a machine is signed in to an agent, as it last said (see server/src/machines/setup.ts). */
+export const signedIn = (machine: Machine, agent: AgentKind) =>
+  machine.facts[`${agent}_login`] === 'yes' ||
+  (agent === 'claude' && machine.facts.claude_login === undefined && machine.facts.login === 'yes')
 
 /** Why a machine keeps its teammates from working, if it does. */
 function machineTrouble(machine: Machine | undefined) {
@@ -49,7 +58,7 @@ function machineTrouble(machine: Machine | undefined) {
     case 'setting-up':
       return `${machine.name} is being set up`
     case 'needs-login':
-      return `${machine.name} needs a Claude sign-in`
+      return `${machine.name} needs a sign-in`
     case 'unreachable':
       return `${machine.name} is unreachable`
     case 'failed':
@@ -60,7 +69,10 @@ function machineTrouble(machine: Machine | undefined) {
 export function teammates(members: Member[], machines: Machine[], tasks: Task[]): Teammate[] {
   return members.map((member) => {
     const machine = machines.find((m) => m.id === member.machineId)
-    const trouble = machineTrouble(machine)
+    const agent = agentOf(member)
+    const trouble =
+      machineTrouble(machine) ??
+      (machine && !signedIn(machine, agent) ? `${machine.name} is not signed in to ${AGENTS[agent].name}` : null)
     const ready = !trouble && member.state === 'ready'
     const current = tasks.find((t) => t.assigneeId === member.id && t.status === 'working')
     if (current) {
@@ -68,6 +80,7 @@ export function teammates(members: Member[], machines: Machine[], tasks: Task[])
         id: member.id,
         name: member.name,
         hue: member.hue,
+        agent,
         model: member.model,
         modelLabel: modelLabel(member),
         machineId: member.machineId,
@@ -81,6 +94,7 @@ export function teammates(members: Member[], machines: Machine[], tasks: Task[])
       id: member.id,
       name: member.name,
       hue: member.hue,
+      agent,
       model: member.model,
       modelLabel: modelLabel(member),
       machineId: member.machineId,

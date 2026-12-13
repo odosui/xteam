@@ -30,11 +30,27 @@ export type MachineState =
   | "failed"
   | "unreachable";
 
-/** A Claude login in progress on a machine. Never stored. */
+// AGENTS
+//
+// The programs that do the work: Claude Code and Codex, each run headless
+// in a container. What the hub needs to know about each is in
+// server/src/agents; a machine can be signed in to any of them, and each
+// teammate is one of them.
+
+export type AgentKind = "claude" | "codex";
+
+/**
+ * A sign-in in progress on a machine. Never stored. Claude hands over a
+ * page that gives a code to type back (`awaiting-code`); Codex shows a code
+ * to enter on its page, and waits until that is done (`awaiting-approval`).
+ */
 export interface Login {
-  state: "starting" | "awaiting-code" | "checking" | "failed";
+  agent: AgentKind;
+  state: "starting" | "awaiting-code" | "awaiting-approval" | "checking" | "failed";
   /** The page to sign in on. */
   url?: string;
+  /** The code to enter on that page, when the machine gives one. */
+  userCode?: string;
   error?: string;
 }
 
@@ -60,7 +76,7 @@ export interface Machine {
   login: Login | null;
   addedAt: string;
   checkedAt: string | null;
-  /** How much of its Claude account's limits were used, when last heard. */
+  /** How much of its Claude account's limits were used, when last heard. Claude only. */
   usage?: Usage | null;
   /** True while a usage check is running on it. */
   checkingUsage?: boolean;
@@ -94,18 +110,27 @@ export interface Usage {
 /** The names Claude Code takes for "the latest model of this kind". */
 export type ModelAlias = "fable" | "opus" | "sonnet" | "haiku";
 
+/** A model a kind of agent offers: what it is called there, and here. */
+export interface ModelChoice {
+  value: string;
+  label: string;
+}
+
 export type MemberState = "checking" | "ready" | "failed";
 
 /**
- * A teammate: a Claude of one kind, on one machine. It is `ready` once that
- * model has answered a question from that machine — until then it is only a
- * name.
+ * A teammate: one agent (Claude Code, Codex) with one model, on one machine.
+ * It is `ready` once that model has answered a question from that machine
+ * — until then it is only a name.
  */
 export interface Member {
   id: string;
   name: string;
   machineId: string;
-  model: ModelAlias;
+  /** Which program does its work. */
+  agent: AgentKind;
+  /** A Claude alias (`opus`), or a Codex model's name; `default` lets Codex choose. */
+  model: string;
   /** The colour of its avatar. */
   hue: string;
   state: MemberState;
@@ -120,7 +145,9 @@ export interface Member {
 export interface NewMember {
   name: string;
   machineId: string;
-  model: ModelAlias;
+  /** Claude, when left out. */
+  agent?: AgentKind;
+  model: string;
 }
 
 export interface NewMachine {
@@ -238,8 +265,10 @@ export interface Task {
   notice: string | null;
   /** What you said when you sent it back, waiting for the next run. */
   reply: { to: Need; comment: string } | null;
-  /** Claude's session, so the next run carries on in the same conversation. */
+  /** The agent's session, so the next run carries on in the same conversation. */
   sessionId: string | null;
+  /** Which agent that session belongs to: another cannot carry it on. */
+  agent?: AgentKind | null;
   /** The machine its workspace is on. */
   machineId: string | null;
   /** The branch its work is on, in every repository. Set by the first run. */

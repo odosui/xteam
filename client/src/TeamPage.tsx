@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { ChevronDownIcon, KebabHorizontalIcon, PlusIcon } from '@primer/octicons-react'
-import { type Machine, type ModelAlias, hub } from './api'
+import { type AgentKind, type Machine, hub } from './api'
 import type { Task } from './data'
-import { MODELS, MODEL_LABEL, type Teammate, spareName } from './team'
+import { AGENTS, AGENT_KINDS, type Teammate, signedIn, spareName } from './team'
 import { Avatar } from './ui/Avatar'
 import { Dropdown, MenuAction, MenuItem } from './ui/Dropdown'
 
@@ -16,7 +16,8 @@ type Props = {
 }
 
 /**
- * The team: each teammate is a Claude of one kind on one of the machines.
+ * The team: each teammate is an agent — Claude Code or Codex — with one
+ * model, on one of the machines.
  * They are added, changed and let go here; the tasks page shows only their
  * names.
  */
@@ -39,8 +40,8 @@ export function TeamPage({ members, machines, tasks, online }: Props) {
         <div>
           <h1 className="machines-title">Team</h1>
           <p className="machines-desc">
-            Who does the work. A teammate is a Claude running on one of your
-            machines; give it a task and it starts.
+            Who does the work. A teammate is Claude Code or Codex running on
+            one of your machines; give it a task and it starts.
           </p>
         </div>
         <button
@@ -196,27 +197,38 @@ type FormProps = {
 }
 
 /**
- * Who a teammate is: a name, the machine it lives on, and which Claude.
- * Saving a new machine or model has the hub ask that model a question from
- * that machine, so what the panel shows afterwards is known to work.
+ * Who a teammate is: a name, the machine it lives on, which agent and which
+ * model. Saving a new machine, agent or model has the hub ask that model a
+ * question from that machine, so what the panel shows afterwards is known
+ * to work.
  */
 function MemberForm({ existing, machines, members, onClose }: FormProps) {
   const [name, setName] = useState(existing?.name ?? spareName(members))
   const [machineId, setMachineId] = useState(
     existing?.machineId ?? machines[0]?.id ?? '',
   )
-  const [model, setModel] = useState<ModelAlias>(existing?.model ?? 'fable')
+  const [agent, setAgent] = useState<AgentKind>(existing?.agent ?? 'claude')
+  const [model, setModel] = useState(existing?.model ?? AGENTS[agent].defaultModel)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const machine = machines.find((m) => m.id === machineId)
+  const info = AGENTS[agent]
+  // the models the machine's Codex said it knows, to suggest
+  const known = (machine?.facts[`${agent}_models`] ?? '').split(',').filter(Boolean)
+
+  const pickAgent = (next: AgentKind) => {
+    setAgent(next)
+    setModel(existing?.agent === next ? existing.model : AGENTS[next].defaultModel)
+  }
 
   const submit = async (event: Event) => {
     event.preventDefault()
     setSending(true)
     setError(null)
     try {
-      if (existing) await hub.updateMember(existing.id, { name, machineId, model })
-      else await hub.addMember({ name, machineId, model })
+      const fields = { name, machineId, agent, model: model.trim() || info.defaultModel }
+      if (existing) await hub.updateMember(existing.id, fields)
+      else await hub.addMember(fields)
       onClose()
     } catch (failure) {
       setError((failure as Error).message)
@@ -270,20 +282,67 @@ function MemberForm({ existing, machines, members, onClose }: FormProps) {
       </div>
 
       <div className="field">
-        <span className="field-label">Model</span>
-        <div className="segmented" role="radiogroup" aria-label="Model">
-          {MODELS.map((alias) => (
+        <span className="field-label">Agent</span>
+        <div className="segmented" role="radiogroup" aria-label="Agent">
+          {AGENT_KINDS.map((kind) => (
             <button
-              key={alias}
+              key={kind}
               type="button"
               role="radio"
-              aria-checked={alias === model}
-              onClick={() => setModel(alias)}
+              aria-checked={kind === agent}
+              onClick={() => pickAgent(kind)}
             >
-              {MODEL_LABEL[alias]}
+              {AGENTS[kind].program}
             </button>
           ))}
         </div>
+        {machine && !signedIn(machine, agent) && (
+          <span className="field-hint">
+            {machine.name} is not signed in to {info.name} yet: sign it in
+            on <a href="#/machines">Machines</a>.
+          </span>
+        )}
+      </div>
+
+      <div className="field">
+        <span className="field-label">Model</span>
+        {info.anyModel ? (
+          <>
+            <input
+              value={model}
+              list={`models-${agent}`}
+              maxLength={64}
+              spellcheck={false}
+              autoCapitalize="off"
+              placeholder={info.defaultModel}
+              aria-label="Model"
+              onInput={(event) => setModel(event.currentTarget.value)}
+            />
+            <datalist id={`models-${agent}`}>
+              {[...info.models.map((m) => m.value), ...known].map((value) => (
+                <option key={value} value={value} />
+              ))}
+            </datalist>
+            <span className="field-hint">
+              Any model {info.name} knows by name, or <code>{info.defaultModel}</code> to
+              let it choose.
+            </span>
+          </>
+        ) : (
+          <div className="segmented" role="radiogroup" aria-label="Model">
+            {info.models.map((choice) => (
+              <button
+                key={choice.value}
+                type="button"
+                role="radio"
+                aria-checked={choice.value === model}
+                onClick={() => setModel(choice.value)}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && <p className="form-error">{error}</p>}

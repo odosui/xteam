@@ -15,7 +15,7 @@
 
 You are not a developer anymore. You are a project manager, a team lead and a product owner. You're going to need a team...
 
-Claude agents *are* team members. Assign tasks, set priorities, and guide your team to success.
+Claude and Codex agents *are* team members. Assign tasks, set priorities, and guide your team to success.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
@@ -36,6 +36,25 @@ Environment variables for the hub: `XTEAM_HOME` (state folder, default
 `~/.xteam`), `XTEAM_PORT` (4317), `XTEAM_WAKE_SECONDS` (retry timer, 60),
 `XTEAM_RUN_MINUTES` (time limit for one run, 60),
 `XTEAM_SYNC_MINUTES` (how often integrations look for new things, 30).
+
+## Agents
+
+A teammate is one of two agents, each run headless in a container of its
+own on one of your machines: **Claude Code** (Fable, Opus, Sonnet or Haiku)
+or **Codex** (its default model, or any it knows by name). A machine is
+signed in to either or both, from its card under Machines:
+
+- **Claude**: sign in with your Claude account in the page, or paste a token
+  from `claude setup-token`. It is kept in `/etc/xteam/claude.env`.
+- **Codex**: sign in with ChatGPT (the page shows a code to enter at
+  OpenAI), or paste an OpenAI API key. Codex keeps its own `auth.json` in
+  `/etc/xteam/codex`, shared by every run on the machine, since a ChatGPT
+  sign-in is refreshed as it is used. Signing in with ChatGPT this way may
+  first need device code sign-in allowed in your ChatGPT security settings.
+
+Only Claude reports how much of the account's limits is used. A new kind is
+a driver in `server/src/agents/` (see `driver.ts`), its shell half in
+`server/remote/agent-<kind>.sh`, and an entry in `agents/catalog.ts`.
 
 ## Pictures
 

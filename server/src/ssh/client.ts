@@ -94,6 +94,8 @@ export function forgetHostKey(target: Target) {
 export const redact = (text: string) =>
   text
     .replace(/sk-ant-[A-Za-z0-9_-]{6,}/g, "sk-ant-…")
+    // OpenAI's keys, for Codex
+    .replace(/\bsk-(?!ant-)[A-Za-z0-9_-]{16,}/g, "sk-…")
     .replace(/\b(github_pat_|gh[pousr]_)[A-Za-z0-9_]{6,}/g, "$1…");
 
 export type Line = { stream: "out" | "err"; text: string };

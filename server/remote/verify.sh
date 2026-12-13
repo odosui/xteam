@@ -1,25 +1,26 @@
-# The only real proof that the login works: ask Claude something from inside
-# the runner and see that it answers. One short reply, on the smallest model
-# unless XTEAM_MODEL names another.
-name="xteam-runner"
-out="$($SUDO docker exec "$name" claude -p 'Reply with the single word: ready' --model "${XTEAM_MODEL:-haiku}" --output-format json 2>&1)" || true
+# The only real proof that a sign-in works: ask the agent something from
+# inside the runner and see that it answers. One short reply each, from
+# every agent the machine is signed in to — or only XTEAM_AGENT, when the
+# hub names one — on its smallest model unless XTEAM_MODEL names another.
+#
+# The machine is ready when one of them answers: a teammate of another kind
+# finds out for itself, when it is checked.
+asked=0
+failed=""
+for agent in $XTEAM_AGENTS; do
+  [ -z "${XTEAM_AGENT:-}" ] || [ "$agent" = "$XTEAM_AGENT" ] || continue
+  if ! "${agent}_signed_in"; then
+    [ -z "${XTEAM_AGENT:-}" ] || { echo "This machine is not signed in to $("${XTEAM_AGENT}_title")." >&2; exit 24; }
+    continue
+  fi
+  asked=$((asked + 1))
+  if ! "${agent}_ask"; then failed="$failed $agent"; fi
+done
 
-line="$(printf '%s\n' "$out" | $SUDO docker exec -i "$name" jq -r '
-  if .is_error then "ERR\t" + ((.result // "unknown error") | gsub("[\\n\\t]"; " "))
-  else "OK\t" + ((.result // "") | gsub("[\\n\\t]"; " ")) + "\t" + ((.modelUsage // {}) | keys | join(", ")) end' 2>/dev/null | tail -1)" || line=""
-
-case "$line" in
-  OK*)
-    answer="$(printf '%s' "$line" | cut -f2)"
-    model="$(printf '%s' "$line" | cut -f3)"
-    fact answered "$answer"
-    [ -z "$model" ] || fact model "$model"
-    echo "Claude answered “$answer” from this machine." ;;
-  ERR*)
-    echo "Claude refused the request: $(printf '%s' "$line" | cut -f2)" >&2
-    exit 30 ;;
-  *)
-    echo "Claude did not answer." >&2
-    printf '%s\n' "$out" | tail -5 >&2
-    exit 31 ;;
-esac
+[ "$asked" -gt 0 ] || { echo "This machine is not signed in to any agent." >&2; exit 24; }
+if [ -n "$failed" ]; then
+  [ "$(echo $failed | wc -w)" -lt "$asked" ] || exit 31
+  names=""
+  for agent in $failed; do names="$names $("${agent}_title")"; done
+  echo "Not every sign-in works: no answer from$names."
+fi

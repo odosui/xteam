@@ -1,7 +1,7 @@
 {
   "name": "xteam",
   "short_name": "xteam",
-  "description": "xteam: a control room for Claude agents.",
+  "description": "xteam: a control room for Claude and Codex agents.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

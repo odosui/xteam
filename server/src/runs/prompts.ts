@@ -1,5 +1,7 @@
 import { agentPath } from '../tasks/images.ts'
-import type { Member, Project, ProjectRepo, Task, TaskImage } from '../types.ts'
+import { agentOf } from '../agents/catalog.ts'
+import { driverFor } from '../agents/drivers.ts'
+import type { AgentKind, Member, Project, ProjectRepo, Task, TaskImage } from '../types.ts'
 
 // WHAT THE AGENT IS TOLD
 //
@@ -20,10 +22,23 @@ ${which}
 Before anything else, bring your branch up to date: merge origin/${moves.length === 1 ? moves[0]!.base : '<base>'} into it, resolve any conflicts so that both its changes and yours are kept, check that it still works, and commit the merge. Merge, do not rebase: your branch may already be on GitHub, and it is never force-pushed.`
 }
 
-function pictures(images: TaskImage[], which: string) {
+function pictures(images: TaskImage[], which: string, agent: AgentKind) {
   if (images.length === 0) return ''
   const list = images.map((i) => `- ${agentPath(i)} (${i.name})`).join('\n')
-  return `\n\n${which}, to look at with your Read tool:\n${list}`
+  return `\n\n${which}, to look at ${driverFor(agent).lookAtPictures}:\n${list}`
+}
+
+/**
+ * A task that was worked on before, in a conversation this run cannot carry
+ * on — another machine had it, or another kind of agent — starts afresh,
+ * but on top of what was done.
+ */
+function carriedOver(task: Task) {
+  if (task.runs <= 1) return ''
+  const reply = task.reply?.comment
+    ? `\n\nAbout that earlier work, the person who gave you the task says:\n\n${task.reply.comment}`
+    : ''
+  return `\n\nThis task was worked on before, by another agent or on another machine. Whatever of that work was committed is already on your branch: look at it first, and carry on from there.${reply}`
 }
 
 export function firstPrompt(task: Task, project: Project, member: Member, moves: BaseMove[] = []) {
@@ -47,9 +62,9 @@ export function firstPrompt(task: Task, project: Project, member: Member, moves:
 
   return `You are ${member.name}, a member of a small software team. You are working on your own: nobody is watching while you run, and nobody can answer you until you finish.
 
-Your task (${task.id}): ${task.title}${task.description.trim() ? `\n\n${task.description.trim()}` : ''}${pictures(task.images, task.images.length === 1 ? 'A picture goes with the task' : 'Pictures go with the task')}
+Your task (${task.id}): ${task.title}${task.description.trim() ? `\n\n${task.description.trim()}` : ''}${pictures(task.images, task.images.length === 1 ? 'A picture goes with the task' : 'Pictures go with the task', agentOf(member))}
 
-${where}${baseMoved(moves)}
+${where}${carriedOver(task)}${baseMoved(moves)}
 
 How to work:
 - Do what the task asks, and check your work the way the repository checks things (its tests, its linter, its build) where that is practical.${git}
@@ -67,7 +82,7 @@ STATUS: done
 STATUS: question
 After "STATUS: done", write for the person who will review the work: what you changed and why, how you checked it, and what they should look at closely. After "STATUS: question", ask your question, with what you have found out so far. They read only this final message, so it has to stand on its own.`
 
-export function nextPrompt(task: Task, moves: BaseMove[] = []) {
+export function nextPrompt(task: Task, agent: AgentKind, moves: BaseMove[] = []) {
   const reply = task.reply
   const said =
     reply?.to === 'question'
@@ -76,5 +91,5 @@ export function nextPrompt(task: Task, moves: BaseMove[] = []) {
         ? `The person who gave you this task read your work and sent it back with this comment:\n\n${reply.comment}`
         : `Your last run on this task stopped before it was finished${task.error ? ` (${task.error})` : ''}.${reply?.comment ? `\n\nThe person who gave you the task adds:\n\n${reply.comment}` : ''}\n\nLook at the state of the workspace first, then carry on from where it was left.`
   const added = task.images.filter((i) => !i.sent)
-  return `${said}${pictures(added, added.length === 1 ? 'A picture has been added to the task since' : 'Pictures have been added to the task since')}${baseMoved(moves)}\n\nThe same rules as before apply. ${ENDING}`
+  return `${said}${pictures(added, added.length === 1 ? 'A picture has been added to the task since' : 'Pictures have been added to the task since', agent)}${baseMoved(moves)}\n\nThe same rules as before apply. ${ENDING}`
 }

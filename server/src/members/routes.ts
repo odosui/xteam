@@ -8,6 +8,7 @@ import {
   removeMember,
 } from "../store.ts";
 import type { NewMember } from "../types.ts";
+import { agentOf } from "../agents/catalog.ts";
 import { memberFields } from "./fields.ts";
 import { checkMember, createMember } from "./members.ts";
 
@@ -42,9 +43,11 @@ export async function routeMembers(
 
   if (!action && method === "PATCH") {
     const next = memberFields(await body<Partial<NewMember>>(req), member.id);
-    // a new name is only a name; a new model or machine has to prove itself
+    // a new name is only a name; a new agent, model or machine has to prove itself
     const moved =
-      next.machineId !== member.machineId || next.model !== member.model;
+      next.machineId !== member.machineId ||
+      next.agent !== agentOf(member) ||
+      next.model !== member.model;
     Object.assign(member, next);
     if (moved) {
       member.modelName = null;

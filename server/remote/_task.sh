@@ -12,8 +12,10 @@
 #                                       each repository. The agent's to wreck.
 #   /var/lib/xteam/tasks/<task>/out     what the agent's run leaves: its
 #                                       transcript, how it ended.
-#   /var/lib/xteam/tasks/<task>/claude  Claude's own state for this task, so
-#                                       a later run can pick the session up.
+#   /var/lib/xteam/tasks/<task>/claude  each agent's own state for this task,
+#   /var/lib/xteam/tasks/<task>/codex   so a later run can pick its session
+#                                       up. (Its sign-in is the machine's:
+#                                       see agent-<kind>.sh.)
 #   /var/lib/xteam/tasks/<task>/images  the task's pictures, for the agent
 #                                       to look at, read-only.
 #   /var/lib/xteam/tasks/<task>/shots   the agent's pictures, for you to

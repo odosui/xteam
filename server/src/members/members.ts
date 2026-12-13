@@ -1,10 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { wake } from '../runs/wake.ts'
-import { askClaude } from '../machines/setup.ts'
+import { agentOf } from '../agents/catalog.ts'
+import { askAgent, onSetUp } from '../machines/setup.ts'
 import { addMember, allMembers, findMachine, findMember, membersChanged } from '../store.ts'
-import type { Member, ModelAlias, NewMember } from '../types.ts'
-
-export const MODELS: ModelAlias[] = ['fable', 'opus', 'sonnet', 'haiku']
+import type { AgentKind, Member, NewMember } from '../types.ts'
 
 // avatars: handed out in this order, so the first few teammates never share
 const HUES = [
@@ -18,7 +17,7 @@ const HUES = [
   '#8e4ec6',
 ]
 
-export function createMember(fields: NewMember): Member {
+export function createMember(fields: NewMember & { agent: AgentKind }): Member {
   const taken = new Set(allMembers().map((m) => m.hue))
   const member: Member = {
     id: randomBytes(5).toString('hex'),
@@ -34,6 +33,14 @@ export function createMember(fields: NewMember): Member {
   void checkMember(member.id)
   return member
 }
+
+// a machine set up again — signed in to another agent, say — may now be
+// able to run the teammates that could not work there before
+onSetUp((machine) => {
+  for (const member of allMembers()) {
+    if (member.machineId === machine.id && member.state === 'failed') void checkMember(member.id)
+  }
+})
 
 // a check that was overtaken — the teammate was changed or checked again
 // while it ran — must not write its answer
@@ -55,7 +62,7 @@ export async function checkMember(id: string) {
   const machine = findMachine(member.machineId)
   const result =
     machine?.state === 'ready'
-      ? await askClaude(machine, member.model)
+      ? await askAgent(machine, agentOf(member), member.model)
       : { ok: false as const, error: `${machine?.name ?? 'Its machine'} is not ready.` }
 
   if (latest.get(id) !== run || findMember(id) !== member) return
