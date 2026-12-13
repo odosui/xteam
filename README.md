@@ -22,31 +22,6 @@ Xteam is a tool that manages multiple Claude agents as team members. Assign task
   <img src="docs/screenshots/tasks-light.png" alt="A project's tasks, with one ready for review: the agent's summary, its pull requests, and buttons to accept or send it back">
 </picture>
 
-## A closer look
-
-**Watch the work as it happens.** A task in progress shows what its agent is
-saying and doing, live.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/task-working-dark.png">
-  <img src="docs/screenshots/task-working-light.png" alt="A task in progress, with the agent's history: files read and edited, tests run, and what it said along the way">
-</picture>
-
-**Your team.** Each teammate is a Claude model on one of your machines.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/team-dark.png">
-  <img src="docs/screenshots/team-light.png" alt="The team page: five teammates, each with its model, machine and what it is doing">
-</picture>
-
-**Your machines.** Any host you can SSH into. Xteam sets it up and keeps an
-eye on each account's Claude usage limits.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/machines-dark.png">
-  <img src="docs/screenshots/machines-light.png" alt="The machines page: two ready machines with their Claude usage meters, and one waiting for a Claude sign-in">
-</picture>
-
 ## Getting started
 
 ```sh
