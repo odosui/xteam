@@ -52,7 +52,8 @@ body {
 
 // controls take the page's type and colour rather than the browser's
 button,
-input {
+input,
+textarea {
   font: inherit;
   letter-spacing: inherit;
   color: inherit;
