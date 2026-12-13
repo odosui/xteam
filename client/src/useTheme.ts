@@ -15,6 +15,10 @@ export function useTheme() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
+    // the title bar of the installed app: --color-bg, see styles/theme.scss
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#0f0f0f' : '#ffffff')
   }, [theme])
 
   const toggleTheme = () => {
