@@ -1,15 +1,25 @@
-import { GitBranchIcon, KebabHorizontalIcon, RepoIcon } from '@primer/octicons-react'
-import { hub } from './api'
+import {
+  GitBranchIcon,
+  KebabHorizontalIcon,
+  PlugIcon,
+  RepoIcon,
+} from '@primer/octicons-react'
+import { type Integration, hub } from './api'
 import type { Project, Task } from './data'
 import { Dropdown, MenuAction } from './ui/Dropdown'
 
 type Props = {
   project: Project
   tasks: Task[]
+  /** The project's own. */
+  integrations: Integration[]
   onEdit: () => void
 }
 
-export function ProjectHead({ project, tasks, onEdit }: Props) {
+/** What an integration is called on the page: its kind, said properly. */
+const KIND_NAMES: Record<string, string> = { rollbar: 'Rollbar' }
+
+export function ProjectHead({ project, tasks, integrations, onEdit }: Props) {
   return (
     <header className="project-head">
       <div className="project-title-row">
@@ -90,6 +100,24 @@ export function ProjectHead({ project, tasks, onEdit }: Props) {
                 <GitBranchIcon size={14} />
                 <code>{repo.base}</code>
               </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {integrations.length > 0 && (
+        <ul className="project-repos">
+          {integrations.map((integration) => (
+            <li key={integration.id}>
+              <button type="button" className="link-plain" onClick={onEdit}>
+                <PlugIcon size={14} />
+                {KIND_NAMES[integration.kind] ?? integration.kind}
+                {!integration.enabled
+                  ? ' (off)'
+                  : integration.error
+                    ? ' (failing)'
+                    : ''}
+              </button>
             </li>
           ))}
         </ul>

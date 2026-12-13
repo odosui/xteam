@@ -49,7 +49,8 @@ type WorkspaceProps = {
 
 function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
   const route = useRoute()
-  const { machines, members: hubMembers, projects, tasks, online } = useHub()
+  const { machines, members: hubMembers, projects, tasks, integrations, online } =
+    useHub()
   const members = useMemo(
     () => teammates(hubMembers, machines, tasks),
     [hubMembers, machines, tasks],
@@ -123,6 +124,8 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
             <main className="tasks">
               <ProjectForm
                 existing={project}
+                integrations={integrations}
+                members={members}
                 onClose={() => setForm(null)}
                 onSaved={() => setForm(null)}
               />
@@ -155,6 +158,7 @@ function Workspace({ theme, onToggleTheme, user, onSignOut }: WorkspaceProps) {
             <ProjectHead
               project={project}
               tasks={projectTasks}
+              integrations={integrations.filter((i) => i.projectId === project.id)}
               onEdit={() => setForm('edit')}
             />
             <TeamStrip

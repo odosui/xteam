@@ -34,7 +34,23 @@ npm run dev-vps up     # optional: a local container that stands in for a VPS
 
 Environment variables for the hub: `XTEAM_HOME` (state folder, default
 `~/.xteam`), `XTEAM_PORT` (4317), `XTEAM_WAKE_SECONDS` (retry timer, 60),
-`XTEAM_RUN_MINUTES` (time limit for one run, 60).
+`XTEAM_RUN_MINUTES` (time limit for one run, 60),
+`XTEAM_SYNC_MINUTES` (how often integrations look for new things, 5).
+
+## Integrations
+
+A project can hear from other services: in its Edit form, under
+Integrations. Each looks every few minutes for what is new and makes a task
+of each new thing, once. A task deleted is not made again.
+
+- **Rollbar**: each new active item, at or above a level and optionally in
+  one environment, becomes a task with its latest stack trace; critical is
+  high priority, error medium, the rest low. It needs a project access token
+  with the read scope. Items already there when it is added are left alone.
+
+Tokens are kept in `~/.xteam/integration-secrets.json` and never sent to the
+UI. A new kind is a driver in `server/src/integrations/` (see `driver.ts`):
+the UI draws whatever fields it asks for.
 
 ## Deploying
 

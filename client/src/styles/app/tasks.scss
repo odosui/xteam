@@ -682,6 +682,21 @@ textarea.input.task-description {
   color: var(--color-danger);
 }
 
+// where a task an integration made came from
+.task-source {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: $unit0;
+    color: var(--color-text);
+    text-underline-offset: 2px;
+  }
+}
+
 .task-notice {
   font-size: 13px;
   line-height: 1.5;

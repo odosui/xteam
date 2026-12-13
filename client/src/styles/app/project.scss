@@ -84,7 +84,8 @@
   }
 
   a,
-  span {
+  span,
+  .link-plain {
     display: inline-flex;
     align-items: center;
     gap: $unit0 + 2px;
@@ -93,7 +94,17 @@
     color: inherit;
   }
 
-  a:hover {
+  // an integration, which opens the form it is changed in
+  .link-plain {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  a:hover,
+  .link-plain:hover {
     color: var(--color-text);
   }
 
@@ -363,6 +374,61 @@
     flex: 1;
     height: $unit5;
   }
+}
+
+// the services that add tasks by themselves, each on a line with what it
+// has been up to; its form opens under it
+.integration-list {
+  display: flex;
+  flex-direction: column;
+  gap: $unit2;
+}
+
+.integration {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.integration-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: $unit0 $unit2;
+
+  b {
+    font-weight: 600;
+  }
+}
+
+.integration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $unit2;
+  color: var(--color-text-muted);
+}
+
+.integration-state {
+  color: var(--color-text-muted);
+}
+
+.integration-form {
+  display: flex;
+  flex-direction: column;
+  gap: $unit3;
+  margin-top: $unit2;
+  padding: $unit3;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+}
+
+.integration-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $unit0 + 2px;
 }
 
 .project-title {

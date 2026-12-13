@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import type {
   HubEvent,
+  Integration,
+  IntegrationKindInfo,
   LogEntry,
   Machine,
   Member,
   NewMachine,
+  NewIntegration,
   NewMember,
   NewProject,
   NewTask,
@@ -14,6 +17,11 @@ import type {
 } from '../../server/src/types.ts'
 
 export type {
+  Integration,
+  IntegrationField,
+  IntegrationKindInfo,
+  NewIntegration,
+  TaskSource,
   LogEntry,
   Need,
   NewProject,
@@ -167,11 +175,18 @@ export const hub = {
   addTaskImage: (id: string, file: File) => upload<TaskImage>(`/tasks/${id}/images`, file),
   removeTaskImage: (id: string, imageId: string) =>
     call('DELETE', `/tasks/${id}/images/${imageId}`),
+  integrationKinds: () => call<IntegrationKindInfo[]>('GET', '/integrations/kinds'),
+  addIntegration: (integration: NewIntegration) =>
+    call<Integration>('POST', '/integrations', integration),
+  updateIntegration: (id: string, integration: Partial<NewIntegration>) =>
+    call<Integration>('PATCH', `/integrations/${id}`, integration),
+  removeIntegration: (id: string) => call('DELETE', `/integrations/${id}`),
+  syncIntegration: (id: string) => call('POST', `/integrations/${id}/sync`),
   taskImageUrl: (id: string, imageId: string) => `/api/tasks/${id}/images/${imageId}`,
 }
 
 /**
- * What the hub knows — machines, team, projects and tasks — kept current: it sends
+ * What the hub knows — machines, team, projects, tasks and integrations — kept current: it sends
  * every change down one stream. `online` is null until the first answer,
  * then whether the hub is there.
  */
@@ -180,6 +195,7 @@ export function useHub() {
   const [members, setMembers] = useState<Member[]>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
+  const [integrations, setIntegrations] = useState<Integration[]>([])
   const [online, setOnline] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -200,6 +216,8 @@ export function useHub() {
           setProjects(event.projects)
         } else if (event.type === 'tasks') {
           setTasks(event.tasks)
+        } else if (event.type === 'integrations') {
+          setIntegrations(event.integrations)
         } else if (event.type === 'machine') {
           setMachines((all) =>
             all.some((m) => m.id === event.machine.id)
@@ -229,7 +247,7 @@ export function useHub() {
     }
   }, [])
 
-  return { machines, members, projects, tasks, online }
+  return { machines, members, projects, tasks, integrations, online }
 }
 
 export type Route = 'tasks' | 'team' | 'machines'

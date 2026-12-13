@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { CheckCircleFillIcon, LinkExternalIcon } from '@primer/octicons-react'
-import { type Project, hub } from './api'
+import { type Integration, type Project, hub } from './api'
+import { Integrations } from './Integrations'
+import type { Teammate } from './team'
 
 type Props = {
   /** The project being changed; none, for a new one. */
@@ -8,6 +10,9 @@ type Props = {
   /** Left out when there is nowhere to go back to. */
   onClose?: () => void
   onSaved: (project: Project) => void
+  /** For the integrations of a project being changed. */
+  integrations?: Integration[]
+  members?: Teammate[]
 }
 
 /**
@@ -15,7 +20,13 @@ type Props = {
  * about. An agent given one of its tasks finds all of them checked out side
  * by side.
  */
-export function ProjectForm({ existing, onClose, onSaved }: Props) {
+export function ProjectForm({
+  existing,
+  onClose,
+  onSaved,
+  integrations = [],
+  members = [],
+}: Props) {
   const [name, setName] = useState(existing?.name ?? '')
   const [description, setDescription] = useState(existing?.description ?? '')
   const [repos, setRepos] = useState(
@@ -117,6 +128,15 @@ export function ProjectForm({ existing, onClose, onSaved }: Props) {
           )}
         </div>
       </form>
+
+      {/* each saved on its own, so outside the form: forms do not nest */}
+      {existing && (
+        <Integrations
+          project={existing}
+          integrations={integrations}
+          members={members}
+        />
+      )}
     </div>
   )
 }
