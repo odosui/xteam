@@ -9,6 +9,10 @@
 // and rules; every control is a pill.
 
 :root {
+  // tells the browser which way the page leans, so what it draws itself in
+  // fields (their text, the caret, autofill) and scrollbars matches the page
+  color-scheme: light;
+
   // surfaces, from the page outward. The washes are translucent, so they read
   // the same on the page and on a surface sitting above it
   --color-bg: #ffffff;
@@ -89,6 +93,8 @@
 }
 
 [data-theme='dark'] {
+  color-scheme: dark;
+
   --color-bg: #0f0f0f;
   --color-bg-subtle: rgba(255, 255, 255, 0.06);
   --color-bg-hover: rgba(255, 255, 255, 0.08);
