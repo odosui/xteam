@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type {
+  AgentKind,
   HubEvent,
   Integration,
   IntegrationKindInfo,
@@ -17,6 +18,8 @@ import type {
 } from '../../server/src/types.ts'
 
 export type {
+  AgentKind,
+  ModelChoice,
   Integration,
   IntegrationField,
   IntegrationKindInfo,
@@ -148,9 +151,10 @@ export const hub = {
   setup: (id: string) => call('POST', `/machines/${id}/setup`),
   check: (id: string) => call('POST', `/machines/${id}/check`),
   checkUsage: (id: string) => call('POST', `/machines/${id}/usage`),
-  login: (id: string) => call('POST', `/machines/${id}/login`),
+  login: (id: string, agent: AgentKind) => call('POST', `/machines/${id}/login`, { agent }),
   loginCode: (id: string, code: string) => call('POST', `/machines/${id}/login/code`, { code }),
-  loginToken: (id: string, token: string) => call('POST', `/machines/${id}/login/token`, { token }),
+  loginToken: (id: string, agent: AgentKind, token: string) =>
+    call('POST', `/machines/${id}/login/token`, { agent, token }),
   loginCancel: (id: string) => call('POST', `/machines/${id}/login/cancel`),
   addMember: (member: NewMember) => call<Member>('POST', '/members', member),
   updateMember: (id: string, member: Partial<NewMember>) =>

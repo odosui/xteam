@@ -378,7 +378,39 @@
   }
 }
 
-// the two things to do, numbered
+// one agent to sign in to, and the ways to do it
+.signin-agent {
+  display: flex;
+  flex-direction: column;
+  gap: $unit1;
+}
+
+.signin-agent-name {
+  display: flex;
+  align-items: center;
+  gap: $unit1;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.signin-agent-state {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-success);
+}
+
+// the code Codex asks for, to be read and typed in elsewhere
+.signin-code {
+  padding: $unit0 $unit2;
+  border-radius: 6px;
+  background-color: var(--color-bg-active);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+// the things to do, numbered
 .signin-steps {
   display: flex;
   flex-direction: column;
@@ -411,8 +443,8 @@
     }
   }
 
-  // the second one starts with a line of text, not a button
-  > li:nth-child(2)::before {
+  // those after the first start with a line of text, not a button
+  > li:nth-child(n + 2)::before {
     top: 0;
   }
 

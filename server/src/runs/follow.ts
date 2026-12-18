@@ -1,3 +1,6 @@
+import { AGENTS, agentOf } from '../agents/catalog.ts'
+import type { Ending } from '../agents/driver.ts'
+import { driverFor } from '../agents/drivers.ts'
 import { RUN_SECONDS } from '../config.ts'
 import { noteUsage } from '../machines/usage.ts'
 import { findMachine, findProject, findTask } from '../store.ts'
@@ -19,41 +22,15 @@ const LOOK_EVERY_MS = 3000
 
 const following = new Set<string>()
 
-type Ending = { is_error?: boolean; result?: string; session_id?: string; num_turns?: number }
-
-/** A thing the agent did, in a line. */
-function describe(tool: string, input: Record<string, unknown>) {
-  const text = (value: unknown) => String(value ?? '').split('\n')[0]!.slice(0, 200)
-  switch (tool) {
-    case 'Bash':
-      return `$ ${text(input.command)}`
-    case 'Read':
-      return `Read ${text(input.file_path)}`
-    case 'Edit':
-    case 'Write':
-    case 'NotebookEdit':
-      return `${tool === 'Write' ? 'Wrote' : 'Edited'} ${text(input.file_path ?? input.notebook_path)}`
-    case 'Grep':
-    case 'Glob':
-      return `Searched for ${text(input.pattern)}`
-    case 'WebFetch':
-      return `Fetched ${text(input.url)}`
-    case 'WebSearch':
-      return `Searched the web for ${text(input.query)}`
-    case 'Task':
-    case 'Agent':
-      return `Handed off: ${text(input.description)}`
-    default:
-      return tool
-  }
-}
-
 /** Watch a run until it ends, however long that takes and whatever gets in the way. */
 export async function follow(task: Task) {
   if (following.has(task.id)) return
   following.add(task.id)
   let ending: Ending | null = null
+  let session: string | null = null
   let silent = 0
+  // what the agent writes, read the way its kind writes it
+  const reader = driverFor(agentOf(task)).reader()
   try {
     while (true) {
       await sleep(LOOK_EVERY_MS)
@@ -82,22 +59,22 @@ export async function follow(task: Task) {
         } catch {
           continue
         }
-        if (event.session_id && !task.sessionId) task.sessionId = event.session_id
-        if (event.type === 'assistant') {
-          for (const part of event.message?.content ?? []) {
-            if (part.type === 'text' && part.text?.trim()) {
-              log(task, 'say', part.text.trim())
-              note = part.text.trim().split('\n')[0]!.replace(/^STATUS: \w+$/, '').slice(0, 140) || note
-            } else if (part.type === 'tool_use') {
-              const did = describe(part.name, part.input ?? {})
-              log(task, 'do', did)
-              note = did.slice(0, 140)
-            }
+        for (const reading of reader.read(event)) {
+          if (reading.sessionId) {
+            // kept as soon as it is known, so a run cut short can be carried on
+            session = reading.sessionId
+            task.sessionId ??= session
           }
-        } else if (event.type === 'rate_limit_event') {
-          noteUsage(machine, event.rate_limit_info)
-        } else if (event.type === 'result') {
-          ending = event
+          if (reading.say) {
+            log(task, 'say', reading.say)
+            note = reading.say.split('\n')[0]!.replace(/^STATUS: \w+$/, '').slice(0, 140) || note
+          }
+          if (reading.did) {
+            log(task, 'do', reading.did)
+            note = reading.did.slice(0, 140)
+          }
+          if (reading.usage) noteUsage(machine, reading.usage)
+          if (reading.ending) ending = reading.ending
         }
       }
       const next = Number(look.facts.next ?? task.offset)
@@ -106,7 +83,7 @@ export async function follow(task: Task) {
 
       // ended, and nothing left of the transcript to read
       if (look.facts.state !== 'running' && !read) {
-        return await finish(task, machine, ending, look.facts)
+        return await finish(task, machine, ending, session, look.facts)
       }
     }
   } finally {
@@ -119,12 +96,14 @@ async function finish(
   task: Task,
   machine: Machine,
   ending: Ending | null,
+  session: string | null,
   facts: Record<string, string>,
 ) {
+  const agent = AGENTS[agentOf(task)].name
   const project = findProject(task.projectId)
   const seconds = task.startedAt ? Math.round((Date.now() - Date.parse(task.startedAt)) / 1000) : 0
   const took = seconds >= 90 ? `${Math.round(seconds / 60)} minutes` : `${seconds} seconds`
-  if (ending?.session_id) task.sessionId = ending.session_id
+  if (session) task.sessionId = session
 
   let need: Need
   let error: string | null = null
@@ -136,14 +115,14 @@ async function finish(
         ? 'The run disappeared from the machine before it finished.'
         : facts.exit === '124'
           ? `It ran out of time: runs are stopped after ${Math.round(RUN_SECONDS / 60)} minutes.`
-          : facts.stderr || `Claude stopped without an answer (exit ${facts.exit ?? '?'}).`
+          : facts.stderr || `${agent} stopped without an answer (exit ${facts.exit ?? '?'}).`
     // a session that cannot be picked up again is not tried a second time
     if (facts.exit !== '124' && /session|conversation/i.test(error)) task.sessionId = null
-  } else if (ending.is_error) {
+  } else if (ending.error) {
     need = 'failed'
-    error = ending.result?.trim() || 'Claude ended the run with an error.'
+    error = ending.result.trim() || `${agent} ended the run with an error.`
   } else {
-    const said = (ending.result ?? '').trim()
+    const said = ending.result.trim()
     const status = /^STATUS:\s*(done|question)\s*$/im.exec(said)
     need = status?.[1]?.toLowerCase() === 'question' ? 'question' : 'review'
     summary = said.replace(/^STATUS:\s*(done|question)\s*$/im, '').trim() || said
@@ -195,7 +174,7 @@ async function finish(
     'hub',
     need === 'failed'
       ? `Failed after ${took}: ${error}`
-      : `Finished in ${took}${ending?.num_turns ? `, ${ending.num_turns} turns` : ''}.`,
+      : `Finished in ${took}${ending?.turns ? `, ${ending.turns} ${ending.turns === 1 ? 'turn' : 'turns'}` : ''}.`,
   )
   touch(task, {
     status: 'needs',

@@ -13,8 +13,9 @@ WORKDIR /app
 COPY client/package.json client/package-lock.json client/
 RUN npm ci --prefix client --no-audit --no-fund
 COPY client client
-# the UI shares the hub's types, and nothing else of it
+# the UI shares the hub's types and its list of agents, and nothing else of it
 COPY server/src/types.ts server/src/types.ts
+COPY server/src/agents/catalog.ts server/src/agents/catalog.ts
 RUN npm run build --prefix client
 
 # --- the hub

@@ -11,7 +11,8 @@ import { log } from './log.ts'
 // A task with somebody's name on it and nothing in its way is started: the
 // hub makes a workspace for it on that teammate's machine, with the
 // project's repositories checked out on a branch of the task's own, and
-// starts Claude Code there, headless, in a container. The container runs
+// starts the teammate's agent there — Claude Code or Codex (see agents/) —
+// headless, in a container. The container runs
 // whether or not the hub stays connected; the hub looks in every few seconds
 // and reads what the agent has said and done since.
 //

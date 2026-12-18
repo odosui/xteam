@@ -12,8 +12,10 @@
 #                                       each repository. The agent's to wreck.
 #   /var/lib/xteam/tasks/<task>/out     what the agent's run leaves: its
 #                                       transcript, how it ended.
-#   /var/lib/xteam/tasks/<task>/claude  Claude's own state for this task, so
-#                                       a later run can pick the session up.
+#   /var/lib/xteam/tasks/<task>/claude  each agent's own state for this task,
+#   /var/lib/xteam/tasks/<task>/codex   so a later run can pick its session
+#                                       up. (Its sign-in is the machine's:
+#                                       see agent-<kind>.sh.)
 #   /var/lib/xteam/tasks/<task>/images  the task's pictures, for the agent
 #                                       to look at, read-only.
 #   /var/lib/xteam/tasks/<task>/shots   the agent's pictures, for you to
@@ -23,6 +25,10 @@ root=/var/lib/xteam
 task="$root/tasks/$XTEAM_TASK"
 name="xteam-task-$XTEAM_TASK"
 image="xteam-agent:${XTEAM_IMAGE_VERSION:-1}"
+# the hub may expect a newer image than this machine has built yet: it is
+# built once a check sees that (checkMachine), and a task started before
+# then, or one that finishes while it builds, uses the newest one there is
+$SUDO docker image inspect "$image" >/dev/null 2>&1 || image="xteam-agent:latest"
 
 # the machine needs no git of its own: the agent image has one
 

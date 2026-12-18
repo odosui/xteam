@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { ComponentChildren } from 'preact'
 import {
   ChevronDownIcon,
   KebabHorizontalIcon,
@@ -7,6 +8,7 @@ import {
   XCircleFillIcon,
 } from '@primer/octicons-react'
 import {
+  type AgentKind,
   type Machine,
   type MachineState,
   type NewMachine,
@@ -18,7 +20,7 @@ import {
 import { ago } from './data'
 import { Dropdown, MenuAction } from './ui/Dropdown'
 import { StatusIcon } from './ui/StatusIcon'
-import type { Teammate } from './team'
+import { AGENTS, AGENT_KINDS, type Teammate, signedIn } from './team'
 
 type Props = {
   machines: Machine[]
@@ -42,7 +44,8 @@ export function Machines({ machines, members, online }: Props) {
           <h1 className="machines-title">Machines</h1>
           <p className="machines-desc">
             Where the team runs. Add any host you can SSH into, and xteam
-            installs Docker and Claude Code on it and keeps them running.
+            installs Docker, Claude Code and Codex on it and keeps them
+            running. Sign each machine in to Claude, Codex or both.
           </p>
         </div>
         <button
@@ -245,6 +248,7 @@ function facts(machine: Machine) {
     f.memory,
     f.docker && `Docker ${f.docker}`,
     f.claude && `Claude Code ${f.claude}`,
+    f.codex && `Codex ${f.codex}`,
   ].filter(Boolean)
 }
 
@@ -333,6 +337,18 @@ function MachineCard({ machine, team }: { machine: Machine; team: Teammate[] }) 
     machine.state === 'failed' &&
     machine.steps.some((s) => s.id === 'verify' && s.state === 'failed')
   const line = facts(machine)
+  // somebody asked to sign in from the menu, on a machine that did not need it
+  const [signingIn, setSigningIn] = useState(false)
+  // …until the machine gets on with it: a sign-in sets it up again
+  useEffect(() => {
+    if (machine.busy) setSigningIn(false)
+  }, [machine.busy])
+  const signed = AGENT_KINDS.filter((agent) => signedIn(machine, agent))
+  // which agents answered when the machine was last checked, and on what;
+  // a machine from before Codex said only whether Claude did
+  const answered = signed.filter(
+    (agent) => machine.facts[`${agent}_answered`] || (agent === 'claude' && machine.facts.answered),
+  )
 
   return (
     <li className={`machine is-${machine.state}`}>
@@ -370,7 +386,11 @@ function MachineCard({ machine, team }: { machine: Machine; team: Teammate[] }) 
                 Check it now
               </MenuAction>
               <MenuAction
-                disabled={machine.state !== 'ready' || machine.checkingUsage}
+                disabled={
+                  machine.state !== 'ready' ||
+                  machine.checkingUsage ||
+                  !signedIn(machine, 'claude')
+                }
                 onSelect={() => {
                   close()
                   run(() => hub.checkUsage(machine.id))
@@ -401,10 +421,10 @@ function MachineCard({ machine, team }: { machine: Machine; team: Teammate[] }) 
                 onSelect={() => {
                   close()
                   setOpen(true)
-                  run(() => hub.login(machine.id))
+                  setSigningIn(true)
                 }}
               >
-                Sign in to Claude again
+                Sign in…
               </MenuAction>
               <div className="menu-divider" />
               <MenuAction
@@ -438,11 +458,28 @@ function MachineCard({ machine, team }: { machine: Machine; team: Teammate[] }) 
         <UsageMeters machine={machine} />
       )}
 
-      {settled && machine.facts.answered && !open && (
+      {settled && answered.length > 0 && !open && (
         <p className="machine-proof">
-          Claude answered from here
-          {machine.facts.model && <> on {machine.facts.model}</>}. The runner
-          restarts with the machine.
+          {answered.map((agent) => {
+            const model =
+              machine.facts[`${agent}_model`] ?? (agent === 'claude' ? machine.facts.model : '')
+            return (
+              <span key={agent}>
+                {AGENTS[agent].name} answered from here
+                {model && <> on {model}</>}.{' '}
+              </span>
+            )
+          })}
+          {signed.length > answered.length && (
+            <>
+              {signed
+                .filter((agent) => !answered.includes(agent))
+                .map((agent) => AGENTS[agent].name)
+                .join(' and ')}{' '}
+              did not.{' '}
+            </>
+          )}
+          The runner restarts with the machine.
         </p>
       )}
 
@@ -455,7 +492,13 @@ function MachineCard({ machine, team }: { machine: Machine; team: Teammate[] }) 
       {showSteps && !editing && (
         <ol className="steps">
           {machine.steps.map((step) => (
-            <StepRow key={step.id} step={step} machine={machine} />
+            <StepRow
+              key={step.id}
+              step={step}
+              machine={machine}
+              signingIn={signingIn}
+              onSignedIn={() => setSigningIn(false)}
+            />
           ))}
         </ol>
       )}
@@ -471,15 +514,17 @@ function MachineCard({ machine, team }: { machine: Machine; team: Teammate[] }) 
               Edit connection
             </button>
           )}
-          {badToken && (
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={() => run(() => hub.login(machine.id))}
-            >
-              Sign in to Claude again
-            </button>
-          )}
+          {badToken &&
+            signed.map((agent) => (
+              <button
+                key={agent}
+                type="button"
+                className="btn btn--primary"
+                onClick={() => run(() => hub.login(machine.id, agent))}
+              >
+                Sign in to {AGENTS[agent].name} again
+              </button>
+            ))}
           <button
             type="button"
             className={`btn ${badToken || machine.state === 'unreachable' ? 'btn--quiet' : 'btn--secondary'}`}
@@ -509,9 +554,9 @@ const STEP_TITLE: Record<StepId, string> = {
   connect: 'Connect over SSH',
   docker: 'Docker',
   image: 'Agent image',
-  login: 'Claude sign-in',
+  login: 'Sign-in',
   runner: 'Runner container',
-  verify: 'Ask Claude something',
+  verify: 'Ask the agents something',
 }
 
 function StepIcon({ state }: { state: Step['state'] }) {
@@ -522,11 +567,23 @@ function StepIcon({ state }: { state: Step['state'] }) {
   return <StatusIcon status={as[state]} />
 }
 
-function StepRow({ step, machine }: { step: Step; machine: Machine }) {
+function StepRow({
+  step,
+  machine,
+  signingIn,
+  onSignedIn,
+}: {
+  step: Step
+  machine: Machine
+  /** Whether somebody asked to sign in, though the machine does not need it. */
+  signingIn: boolean
+  onSignedIn: () => void
+}) {
   const [showLog, setShowLog] = useState(false)
   // the sign-in is the one step a person does, so it opens up in place
   const signIn =
-    step.id === 'login' && (step.state === 'waiting' || machine.login !== null)
+    step.id === 'login' &&
+    (step.state === 'waiting' || machine.login !== null || (signingIn && !machine.busy))
 
   return (
     <li className={`step is-${step.state}`}>
@@ -552,39 +609,80 @@ function StepRow({ step, machine }: { step: Step; machine: Machine }) {
         ) : (
           step.detail && <p className="step-detail">{step.detail}</p>
         )}
-        {signIn && <SignIn machine={machine} />}
+        {signIn && (
+          <SignIn
+            machine={machine}
+            onClose={step.state === 'waiting' ? undefined : onSignedIn}
+          />
+        )}
         {showLog && <pre className="step-log">{step.log.join('\n')}</pre>}
       </div>
     </li>
   )
 }
 
+/** How each agent's token is made, for anyone who would rather paste one. */
+const TOKEN_HELP: Record<AgentKind, { text: ComponentChildren; placeholder: string; label: string }> = {
+  claude: {
+    text: (
+      <>
+        Run <code>claude setup-token</code> in a terminal on any computer
+        and paste what it prints.
+      </>
+    ),
+    placeholder: 'sk-ant-oat01-…',
+    label: 'Claude token',
+  },
+  codex: {
+    text: (
+      <>
+        Paste an OpenAI API key. Codex then runs on that key's account,
+        paid for by use, rather than on a ChatGPT plan.
+      </>
+    ),
+    placeholder: 'sk-proj-…',
+    label: 'OpenAI API key',
+  },
+}
+
+/** What starts each agent's own sign-in. */
+const SIGN_IN_WITH: Record<AgentKind, string> = {
+  claude: 'Sign in with Claude',
+  codex: 'Sign in with ChatGPT',
+}
+
 /**
- * Signing a machine in to Claude without leaving the page: the machine
- * hands over a link, the link gives a code, the code goes back to the
- * machine. For anyone who would rather, a token made elsewhere can be
- * pasted instead.
+ * Signing a machine in to Claude or Codex without leaving the page. For
+ * Claude, the machine hands over a link, the link gives a code, the code
+ * goes back to the machine. For Codex, the machine hands over a link and a
+ * code to enter there, and waits until that is done. For anyone who would
+ * rather, a token made elsewhere can be pasted instead.
  */
-function SignIn({ machine }: { machine: Machine }) {
+function SignIn({ machine, onClose }: { machine: Machine; onClose?: () => void }) {
   const [code, setCode] = useState('')
   const [token, setToken] = useState('')
-  const [byToken, setByToken] = useState(false)
+  const [byToken, setByToken] = useState<AgentKind | null>(null)
   const { error, run, clear } = useAction()
   const login = machine.login
 
   if (byToken) {
+    const help = TOKEN_HELP[byToken]
     return (
       <form
         className="signin"
         onSubmit={(event) => {
           event.preventDefault()
-          run(() => hub.loginToken(machine.id, token).then(() => setByToken(false)))
+          run(() =>
+            hub.loginToken(machine.id, byToken, token).then(() => {
+              setToken('')
+              setByToken(null)
+              onClose?.()
+            }),
+          )
         }}
       >
         <p className="signin-text">
-          Run <code>claude setup-token</code> in a terminal on any computer
-          and paste what it prints. It is sent to the machine and kept only
-          there.
+          {help.text} It is sent to the machine and kept only there.
         </p>
         <div className="signin-row">
           <input
@@ -593,8 +691,8 @@ function SignIn({ machine }: { machine: Machine }) {
             value={token}
             autoFocus
             autoComplete="off"
-            placeholder="sk-ant-oat01-…"
-            aria-label="Claude token"
+            placeholder={help.placeholder}
+            aria-label={help.label}
             onInput={(event) => setToken(event.currentTarget.value)}
           />
           <button type="submit" className="btn btn--primary" disabled={!token.trim()}>
@@ -605,7 +703,7 @@ function SignIn({ machine }: { machine: Machine }) {
             className="btn btn--quiet"
             onClick={() => {
               clear()
-              setByToken(false)
+              setByToken(null)
             }}
           >
             Back
@@ -617,12 +715,26 @@ function SignIn({ machine }: { machine: Machine }) {
   }
 
   if (login?.state === 'starting') {
-    return <p className="signin signin-text is-busy">Starting the sign-in on the machine…</p>
+    return (
+      <p className="signin signin-text is-busy">
+        Starting the {AGENTS[login.agent].name} sign-in on the machine…
+      </p>
+    )
   }
 
   if (login?.state === 'checking') {
     return <p className="signin signin-text is-busy">Checking the code…</p>
   }
+
+  const cancel = (
+    <button
+      type="button"
+      className="btn btn--quiet"
+      onClick={() => run(() => hub.loginCancel(machine.id))}
+    >
+      Cancel
+    </button>
+  )
 
   if (login?.state === 'awaiting-code') {
     return (
@@ -636,7 +748,7 @@ function SignIn({ machine }: { machine: Machine }) {
         <ol className="signin-steps">
           <li>
             <a className="btn btn--secondary" href={login.url} target="_blank" rel="noreferrer">
-              Open the Claude sign-in page
+              Open the {AGENTS[login.agent].name} sign-in page
               <LinkExternalIcon size={12} />
             </a>
           </li>
@@ -657,13 +769,7 @@ function SignIn({ machine }: { machine: Machine }) {
               <button type="submit" className="btn btn--primary" disabled={!code.trim()}>
                 Continue
               </button>
-              <button
-                type="button"
-                className="btn btn--quiet"
-                onClick={() => run(() => hub.loginCancel(machine.id))}
-              >
-                Cancel
-              </button>
+              {cancel}
             </div>
           </li>
         </ol>
@@ -672,22 +778,76 @@ function SignIn({ machine }: { machine: Machine }) {
     )
   }
 
+  if (login?.state === 'awaiting-approval') {
+    return (
+      <div className="signin">
+        <ol className="signin-steps">
+          <li>
+            <a className="btn btn--secondary" href={login.url} target="_blank" rel="noreferrer">
+              Open the {AGENTS[login.agent].name} sign-in page
+              <LinkExternalIcon size={12} />
+            </a>
+          </li>
+          <li>
+            <span className="signin-text">Sign in there and enter this code:</span>
+            <code className="signin-code">{login.userCode}</code>
+          </li>
+          <li>
+            <span className="signin-text is-busy">
+              Waiting for you to approve it. This page carries on by itself.
+            </span>
+            <div className="signin-row">{cancel}</div>
+          </li>
+        </ol>
+        {error && <p className="form-error">{error}</p>}
+      </div>
+    )
+  }
+
   return (
     <div className="signin">
-      {login?.state === 'failed' && <p className="form-error">{login.error}</p>}
-      <div className="signin-row">
-        <button
-          type="button"
-          className="btn btn--primary"
-          disabled={machine.busy}
-          onClick={() => run(() => hub.login(machine.id))}
-        >
-          {login?.state === 'failed' ? 'Try again' : 'Sign in with Claude'}
-        </button>
-        <button type="button" className="btn btn--quiet" onClick={() => setByToken(true)}>
-          Paste a token instead
-        </button>
-      </div>
+      {login?.state === 'failed' && (
+        <p className="form-error">
+          {AGENTS[login.agent].name}: {login.error}
+        </p>
+      )}
+      {AGENT_KINDS.map((agent) => {
+        const ready = !!machine.facts[agent]
+        return (
+          <div key={agent} className="signin-agent">
+            <span className="signin-agent-name">
+              {AGENTS[agent].name}
+              {signedIn(machine, agent) && <span className="signin-agent-state">signed in</span>}
+            </span>
+            {ready ? (
+              <div className="signin-row">
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  disabled={machine.busy}
+                  onClick={() => run(() => hub.login(machine.id, agent))}
+                >
+                  {login?.state === 'failed' && login.agent === agent ? 'Try again' : SIGN_IN_WITH[agent]}
+                </button>
+                <button type="button" className="btn btn--quiet" onClick={() => setByToken(agent)}>
+                  {agent === 'codex' ? 'Paste an API key instead' : 'Paste a token instead'}
+                </button>
+              </div>
+            ) : (
+              <span className="signin-text">
+                {AGENTS[agent].program} is not installed on this machine yet: run setup again.
+              </span>
+            )}
+          </div>
+        )
+      })}
+      {onClose && (
+        <div className="signin-row">
+          <button type="button" className="btn btn--quiet" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      )}
       {error && <p className="form-error">{error}</p>}
     </div>
   )

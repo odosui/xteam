@@ -85,7 +85,10 @@ const MEMBERS_FILE = join(HOME, "members.json");
 
 let members: Member[] = (() => {
   try {
-    return JSON.parse(readFileSync(MEMBERS_FILE, "utf8")) as Member[];
+    const saved = JSON.parse(readFileSync(MEMBERS_FILE, "utf8")) as Member[];
+    // teammates from before there was more than one kind of agent
+    for (const member of saved) member.agent ??= "claude";
+    return saved;
   } catch {
     return [];
   }
