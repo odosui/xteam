@@ -22,6 +22,14 @@ Claude and Codex agents *are* team members. Assign tasks, set priorities, and gu
   <img src="docs/screenshots/overview-light.png" alt="A project's tasks: a new task open at the top, others in progress, ready for review or asking a question, and finished ones below; beside them, the open tasks by state and a chart of tasks done each day for two weeks">
 </picture>
 
+## What is this?
+
+**xteam** is a hub for a team of coding agents, working across multiple machines.
+
+- **Machines**: any Linux host you can SSH into. The hub sets it up and runs each agent in a container.
+- **Teammates**: an agent (Claude Code or Codex) and a model it runs. Several can share a machine.
+- **Tasks**: give one to a teammate and it works on a branch of its own in your GitHub repositories. It comes back with a pull request to review, or a question; send it back with a comment and it carries on.
+
 ## Getting started
 
 You need Docker, and a Linux machine for the agents to work on: any host you
