@@ -25,6 +25,10 @@ root=/var/lib/xteam
 task="$root/tasks/$XTEAM_TASK"
 name="xteam-task-$XTEAM_TASK"
 image="xteam-agent:${XTEAM_IMAGE_VERSION:-1}"
+# the hub may expect a newer image than this machine has built yet: it is
+# built once a check sees that (checkMachine), and a task started before
+# then, or one that finishes while it builds, uses the newest one there is
+$SUDO docker image inspect "$image" >/dev/null 2>&1 || image="xteam-agent:latest"
 
 # the machine needs no git of its own: the agent image has one
 
