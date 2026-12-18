@@ -310,7 +310,7 @@ export interface TaskSource {
 // how it turns what it finds into tasks. The UI only draws the fields it is
 // told about, so a new kind needs no change to the UI.
 
-export type IntegrationKind = "rollbar";
+export type IntegrationKind = "rollbar" | "sentry";
 
 /** One thing a kind of integration asks for. */
 export interface IntegrationField {

@@ -19,7 +19,10 @@ type Props = {
 }
 
 /** What an integration is called on the page: its kind, said properly. */
-const KIND_NAMES: Record<string, string> = { rollbar: 'Rollbar' }
+const KIND_NAMES: Record<string, string> = {
+  rollbar: 'Rollbar',
+  sentry: 'Sentry',
+}
 
 export function ProjectHead({
   project,

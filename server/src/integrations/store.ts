@@ -13,7 +13,7 @@ interface Kept extends Integration {
   seen: string[];
 }
 
-/** Enough to remember for any integration: Rollbar keeps ids, not items. */
+/** Enough to remember for any integration: Rollbar and Sentry keep ids, not items. */
 const MAX_SEEN = 5000;
 
 const FILE = join(HOME, "integrations.json");

@@ -83,6 +83,12 @@ of each new thing, once. A task deleted is not made again.
   one environment, becomes a task with its latest stack trace; critical is
   high priority, error medium, the rest low. It needs a project access token
   with the read scope. Items already there when it is added are left alone.
+- **Sentry**: each new unresolved issue in a project, at or above a level and
+  optionally in one environment, becomes a task with its latest event's
+  stack trace; fatal is high priority, error medium, the rest low. It needs
+  an auth token with the `event:read` scope and the organization and
+  project slugs; for an EU organization or a Sentry of your own, also its
+  address. Issues already there when it is added are left alone.
 
 Tokens are kept in `~/.xteam/integration-secrets.json` and never sent to the
 UI.
