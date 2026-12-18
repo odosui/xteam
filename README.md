@@ -24,50 +24,54 @@ Claude and Codex agents *are* team members. Assign tasks, set priorities, and gu
 
 ## Getting started
 
-```sh
-npm run install-all
-npm run dev            # hub on 127.0.0.1:4317, UI on http://localhost:5173
-npm run dev-vps up     # optional: a local container that stands in for a VPS
-```
+You need Docker, and a Linux machine for the agents to work on: any host you
+can SSH into as root, or as a user with passwordless sudo.
+
+1. Get the compose file and the settings:
+
+   ```sh
+   mkdir xteam && cd xteam
+   curl -fsSLO https://raw.githubusercontent.com/odosui/xteam/main/docker-compose.yml
+   curl -fsSL https://raw.githubusercontent.com/odosui/xteam/main/.env.example -o .env
+   ```
+
+   In `.env`, pick the username you will sign in with, and a password.
+
+2. Give the hub an SSH key of its own, and let it into your machine:
+
+   ```sh
+   mkdir ssh && ssh-keygen -t ed25519 -N '' -C xteam-hub -f ssh/id_ed25519
+   ssh-copy-id -i ssh/id_ed25519.pub root@<machine>
+   sudo chown -R 1000:1000 ssh    # on Linux: the hub runs as uid 1000
+   ```
+
+3. Start it:
+
+   ```sh
+   docker compose up -d
+   ```
+
+4. Open http://localhost:4317 and sign in. Then:
+   - **Machines**: add your machine, leaving the key empty: the hub uses its
+     own. xteam installs Docker and Claude Code there, then asks you to sign
+     it in to Claude.
+   - **Team**: add a teammate that runs on that machine.
+   - Add a project with its repositories, write a task, and assign it.
+
+On a server, set `XTEAM_DOMAIN` in `.env` and put HTTPS in front of
+`127.0.0.1:4317` (nginx, Caddy…). The proxy must pass the Host header
+through and must not buffer `/api/events`, a live stream. To run agents on
+that server itself, add it as a machine at `host.docker.internal`.
 
 ## Settings
 
-Environment variables for the hub: `XTEAM_HOME` (state folder, default
-`~/.xteam`), `XTEAM_PORT` (4317), `XTEAM_WAKE_SECONDS` (retry timer, 60),
-`XTEAM_RUN_MINUTES` (time limit for one run, 60),
-`XTEAM_SYNC_MINUTES` (how often integrations look for new things, 30).
+Environment variables for the hub:
 
-## Agents
-
-A teammate is one of two agents, each run headless in a container of its
-own on one of your machines: **Claude Code** (Fable, Opus, Sonnet or Haiku)
-or **Codex** (its default model, or any it knows by name). A machine is
-signed in to either or both, from its card under Machines:
-
-- **Claude**: sign in with your Claude account in the page, or paste a token
-  from `claude setup-token`. It is kept in `/etc/xteam/claude.env`.
-- **Codex**: sign in with ChatGPT (the page shows a code to enter at
-  OpenAI), or paste an OpenAI API key. Codex keeps its own `auth.json` in
-  `/etc/xteam/codex`, shared by every run on the machine, since a ChatGPT
-  sign-in is refreshed as it is used. Signing in with ChatGPT this way may
-  first need device code sign-in allowed in your ChatGPT security settings.
-
-Only Claude reports how much of the account's limits is used. A new kind is
-a driver in `server/src/agents/` (see `driver.ts`), its shell half in
-`server/remote/agent-<kind>.sh`, and an entry in `agents/catalog.ts`.
-
-## Pictures
-
-Pictures can go both ways. Those you attach to a task are handed to its
-agent, read-only, at `/images`. An agent can leave pictures of its own for
-you — a screenshot of a screen it changed, say — in `/shots`, a folder beside
-its workspace that is never committed, and show them in its final message as
-`![…](/shots/<name>)`. When the run ends the hub takes them in (PNG, JPEG,
-GIF or WebP, up to 10 MB each and 10 in all) and shows them with the
-summary. For the pull request, the hub puts them on a branch of their own
-beside the task's, `<task branch>-pictures`, holding nothing but them, and
-points the pull request at them there. That branch is never merged; delete
-it and the pull request loses its pictures.
+- `XTEAM_HOME`: the state folder. Default `~/.xteam`; `/data` in the Docker image.
+- `XTEAM_PORT`: the port it listens on. Default `4317`.
+- `XTEAM_WAKE_SECONDS`: how long to wait before trying something again. Default `60`.
+- `XTEAM_RUN_MINUTES`: the time limit for one run. Default `60`.
+- `XTEAM_SYNC_MINUTES`: how often integrations look for new things. Default `30`.
 
 ## Integrations
 
@@ -81,62 +85,12 @@ of each new thing, once. A task deleted is not made again.
   with the read scope. Items already there when it is added are left alone.
 
 Tokens are kept in `~/.xteam/integration-secrets.json` and never sent to the
-UI. A new kind is a driver in `server/src/integrations/` (see `driver.ts`):
-the UI draws whatever fields it asks for.
+UI.
 
-## Deploying
-
-Each version tag (`git tag v0.1.0 && git push origin v0.1.0`) builds the
-hub's image, UI included, for amd64 and arm64, and publishes it on Docker
-Hub as `hiquest/xteam:0.1.0`, `:0.1` and `:latest`
-(`.github/workflows/image.yml`). On the server, `docker-compose.yml` runs it
-on `127.0.0.1:4317`:
+## Development
 
 ```sh
-cp .env.example .env            # domain, account, password
-mkdir -p ssh && ssh-keygen -t ed25519 -N '' -C xteam-hub -f ssh/id_ed25519
-cat ssh/id_ed25519.pub          # the hub's public key: see below
-sudo chown -R 1000:1000 ssh && chmod 700 ssh && chmod 600 ssh/*
-docker compose pull && docker compose up -d
+npm run install-all
+npm run dev            # hub on 127.0.0.1:4317, UI on http://localhost:5173
+npm run dev-vps up     # optional: a local container that stands in for a VPS
 ```
-
-The hub has an SSH key of its own, made just for it, so it never uses yours
-and its access can be taken away on its own. Every machine it is to reach
-needs that public key in its `authorized_keys`, for instance with
-`ssh-copy-id -i ssh/id_ed25519.pub root@<machine>`.
-
-nginx does HTTPS in front of it. It must pass the Host header through, and
-must not buffer the live updates stream:
-
-```nginx
-location / {
-    proxy_pass http://127.0.0.1:4317;
-    proxy_set_header Host $host;
-    proxy_http_version 1.1;
-    proxy_set_header Connection "";
-    proxy_buffering off;          # /api/events is server-sent events
-    proxy_read_timeout 1h;
-}
-```
-
-Without Docker: `npm run install-all && npm run build`, then
-`npm start --prefix server` with the same variables, plus `XTEAM_ORIGIN`.
-
-- `XTEAM_ORIGIN` is the address the browser uses. Requests for any other
-  host or from any other origin are refused.
-- `XTEAM_USER` / `XTEAM_PASSWORD`: while they are set, that account exists
-  with that password (12 characters or more). Changing the password signs
-  out every session. Only a scrypt hash is stored, in `~/.xteam/users.json`.
-- Once any account exists, every API call needs a signed-in session: a
-  30-day HttpOnly cookie, `Secure` over HTTPS. After 20 wrong passwords in
-  15 minutes, sign-in is closed until that window has passed.
-- With `XTEAM_ORIGIN` set, or `XTEAM_LISTEN` set to anything but localhost,
-  the hub will not start without an account. Locally with no account it
-  stays open to this computer, as before.
-- `ssh/` becomes the hub's `~/.ssh`, read-only, so `ssh/id_ed25519` is the
-  key it signs in with: leave the key file empty when adding a machine. It
-  must belong to uid 1000, the hub's user in the container, or ssh refuses
-  it. To run agents on the server itself, put the public key in the
-  server's `authorized_keys` and add it as `host.docker.internal`.
-- The `xteam-data` volume (`~/.xteam` without Docker) is everything the
-  hub knows: back it up.

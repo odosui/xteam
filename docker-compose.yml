@@ -1,6 +1,6 @@
 # The hub, from the image GitHub Actions publishes on Docker Hub
-# (.github/workflows/image.yml), on 127.0.0.1:4317 for a proxy such as nginx
-# to put HTTPS in front of. See README, "Deploying".
+# (.github/workflows/image.yml), on 127.0.0.1:4317: open it there, or put a
+# proxy such as nginx in front of it for HTTPS. See README, "Getting started".
 #
 #   cp .env.example .env      then fill it in
 #   mkdir -p ssh && ssh-keygen -t ed25519 -N '' -C xteam-hub -f ssh/id_ed25519
@@ -15,7 +15,9 @@ services:
     image: hiquest/xteam:latest
     restart: unless-stopped
     environment:
-      XTEAM_ORIGIN: https://${XTEAM_DOMAIN:?set XTEAM_DOMAIN in .env}
+      # on a server, the address people reach it at; left out, it is used at
+      # http://localhost:4317
+      XTEAM_ORIGIN: ${XTEAM_DOMAIN:+https://${XTEAM_DOMAIN}}
       XTEAM_USER: ${XTEAM_USER:?set XTEAM_USER in .env}
       XTEAM_PASSWORD: ${XTEAM_PASSWORD:?set XTEAM_PASSWORD in .env}
     ports:
